@@ -137,6 +137,12 @@ fi
 say "=== 3. Static binary and repository guards ==="
 "$PY" "$ROOT/tools/check_vendored.py" > "$LOGD/check_vendored.log" 2>&1 \
   || fail "check_vendored.py failed (see $LOGD/check_vendored.log)"
+if [ -f "$ROOT/tools/verify_gfx906_kit.py" ]; then
+  "$PY" "$ROOT/tools/verify_gfx906_kit.py" --dir "$ROOT/engine/include/gfx906_kit" \
+    > "$LOGD/verify_gfx906_kit.log" 2>&1 \
+    || fail "verify_gfx906_kit.py failed (see $LOGD/verify_gfx906_kit.log)"
+  say "Vendored gfx906-kit guard: PASS"
+fi
 if [ -f "$BUILD_DIR/libstrata_kernels_cpu.a" ]; then
   "$PY" "$ROOT/tools/check_isa_guard.py" "$BUILD_DIR/libstrata_kernels_cpu.a" \
     > "$LOGD/check_isa_guard.log" 2>&1 \

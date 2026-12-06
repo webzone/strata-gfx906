@@ -1,0 +1,24 @@
+{
+  "commit": "9711fd5fca861c4a41d07d06234d12c71fa5d015",
+  "dirty": false,
+  "files": {
+    "LICENSE": "4475617992570d9296377d68ec36762a0b37e607553f6f88dcb72b7075e7afe5",
+    "README.md": "5584c0ebaef5fced1804d6af22b9124a04d3bb063833bac95100440839048bb5",
+    "core/arch.h": "f881b0d01e763412442d9bd50a5f6f9f6e37759718da3e3b313ea74fd3506c68",
+    "core/math_intrinsics.h": "ecc1252441e7218c7a8484fb2910f19f0e1f7bedbaf699836f3c1acec4be58c4",
+    "core/mem_loads.h": "2a71f278c091913518cd290d825aac969bf861abf7a0d13f18bc199fe019b2af",
+    "core/wave32_on_64.h": "c1e25cb765d630bda82cecd1e3ee14511150c51ad21697e66423903c59049010",
+    "gemm/bf16_compat.cuh": "4d71d70b3c226bb8847df5fd7733f97f82950d400f7499530727da97a9c82f1c",
+    "gemm/splitk_reduce.cuh": "303a2c9d8630e48eba5cc466f417ebde3dc08b2f084d44aa257494166ab477c7",
+    "gfx906_gemm_epilogue.cuh": "c539193401d1352b35e0c2305adb45b3678a0d6298140db6f6c103b7fc70ff85",
+    "gfx906_gguf_dot.cuh": "cc9fbad8b7f601e49ab930a22fb8ab3f6d931604e88615a48b947c69a081cdb2",
+    "gfx906_primitives.h": "3346e26afb1926d183682166571664aa2d88316da545de6664a61fa4aa9a6fda",
+    "quant/gguf_blocks.h": "fbd5f75bfab8091571d4d190e6bf55642734b3f7c3749f4feb0e83eeeb871727",
+    "quant/gguf_dot.cuh": "37f917df85c410c596d1e2a0abb505b495b0b9448592baf0b3bdb4e485ded0d6",
+    "version.h": "eba5d8e34fdbad6feb85b3f6e726a790bc030c8c2d50b7044bcf32ef10338dee"
+  },
+  "schema": 1,
+  "tag": "v0.1.0",
+  "upstream_repo": "gfx906-kit",
+  "version": "0.1.0"
+}

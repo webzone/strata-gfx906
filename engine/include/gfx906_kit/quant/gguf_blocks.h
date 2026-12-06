@@ -1,0 +1,62 @@
+// gfx906_kit/quant/gguf_blocks.h - Standard GGUF binary block layouts (matching ggml/llama.cpp specification).
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+#if defined(__HIPCC__) || defined(__HIP_PLATFORM_AMD__)
+#include <hip/hip_fp16.h>
+#endif
+
+namespace gfx906 {
+namespace gguf {
+
+constexpr int kTypeQ4_0   = 2;
+constexpr int kTypeQ8_0   = 8;
+constexpr int kTypeQ4_K   = 12;
+constexpr int kTypeQ5_K   = 13;
+constexpr int kTypeQ6_K   = 14;
+constexpr int kTypeIQ4_NL = 20;
+constexpr int kTypeIQ4_XS = 23;
+
+#if defined(__HIPCC__) || defined(__HIP_PLATFORM_AMD__)
+using Half  = __half;
+using Half2 = __half2;
+#else
+struct Half  { uint16_t raw; };
+struct Half2 { uint16_t x; uint16_t y; };
+#endif
+
+struct Q81Block   { Half2 ds; int8_t qs[32]; };
+struct Q80Block   { Half d; int8_t qs[32]; };
+struct Q40Block   { Half d; uint8_t qs[16]; };
+struct IQ4NLBlock { Half d; uint8_t qs[16]; };
+struct Q4KBlock   { Half2 dm; uint8_t scales[12]; uint8_t qs[128]; };
+struct Q5KBlock   { Half2 dm; uint8_t scales[12]; uint8_t qh[32]; uint8_t qs[128]; };
+struct Q6KBlock   { uint8_t ql[128]; uint8_t qh[64]; int8_t scales[16]; Half d; };
+struct IQ4XSBlock { Half d; uint16_t scales_h; uint8_t scales_l[4]; uint8_t qs[128]; };
+
+static_assert(sizeof(Q81Block) == 36,   "GGUF Q8_1 block size");
+static_assert(sizeof(Q80Block) == 34,   "GGUF Q8_0 block size");
+static_assert(sizeof(Q40Block) == 18,   "GGUF Q4_0 block size");
+static_assert(sizeof(IQ4NLBlock) == 18, "GGUF IQ4_NL block size");
+static_assert(sizeof(Q4KBlock) == 144,  "GGUF Q4_K block size");
+static_assert(sizeof(Q5KBlock) == 176,  "GGUF Q5_K block size");
+static_assert(sizeof(Q6KBlock) == 210,  "GGUF Q6_K block size");
+static_assert(sizeof(IQ4XSBlock) == 136, "GGUF IQ4_XS block size");
+
+constexpr std::size_t row_bytes(int type, int dim) noexcept {
+    switch (type) {
+        case kTypeQ4_0:   return static_cast<std::size_t>(dim / 32)  * sizeof(Q40Block);
+        case kTypeQ8_0:   return static_cast<std::size_t>(dim / 32)  * sizeof(Q80Block);
+        case kTypeIQ4_NL: return static_cast<std::size_t>(dim / 32)  * sizeof(IQ4NLBlock);
+        case kTypeQ4_K:   return static_cast<std::size_t>(dim / 256) * sizeof(Q4KBlock);
+        case kTypeQ5_K:   return static_cast<std::size_t>(dim / 256) * sizeof(Q5KBlock);
+        case kTypeQ6_K:   return static_cast<std::size_t>(dim / 256) * sizeof(Q6KBlock);
+        case kTypeIQ4_XS: return static_cast<std::size_t>(dim / 256) * sizeof(IQ4XSBlock);
+        default:          return 0;
+    }
+}
+
+}  // namespace gguf
+}  // namespace gfx906
