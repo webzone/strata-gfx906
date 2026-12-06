@@ -4,27 +4,29 @@
 2026-12-06; engine version `0.1.75.2`, upstream's `MIN_ENGINE` `(0, 1, 46)`, Terminal and app 0.2.28,
 Control `0.1.75.2`). The merge and installation records are in [docs/GFX906.md](docs/GFX906.md).
 
-**Running on T5810:** from 2026-11-28 the owner runs Strata with upstream's `strata` command (Terminal 0.1.70)
-and the model Inkling-2-Mini GSQ-RCO IQ3_S. The fork's gfx906 build of `strata-inkling` 0.1.70 (HIP plug-in, ROCm 7.10,
-sha256 `ae47206c…`) is installed there as a local, pinned engine package. Its HIP kernel tests pass on one MI50.
-It has not been started yet, so no model output or speed is recorded. The old 8082 service is stopped. See
-[docs/GFX906.md](docs/GFX906.md).
+**Running on T5810:** from 2026-12-06 the T5810 serves **Qwen4-35B-A3B (`UD-Q4_K_XL`)** as two independent
+single-MI50 HTTP services — GPU 0 on `0.0.0.0:8081` (`run-qwen4-g0-8081.json`) and GPU 1 on `0.0.0.0:8082`
+(`run-qwen4-g1-8082.json`) — running the fork's `q4_lite` build `build-q4lite-rocm10/strata` `0.1.75.2` (ROCm 7.10,
+SHA-256 `73e94728…`, all 10,240/10,240 experts 100% resident in each card's 32 GiB HBM2 at 262,144 int8 context
+with Q8_0 MTP) while sharing **one physical 10.73 GiB (11.52 GB) RAM copy** of the Qwen4 `IQ4_NL` PLE/n-gram table
+at `/dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf` (`Pss = 5,625,128 kB` per process, `Private = 0 kB`, total host RAM
+used `19 / 107 GiB`). See [docs/GFX906.md](docs/GFX906.md).
 
 **Key features in this release:**
 - **Concurrent execution:** Multi-slot concurrent request batching and decoding across independent context sequences.
 - **GPU vision:** Experimental gfx906 HIP GPU-accelerated image encoding (`--vision gpu`) alongside upstream CPU fallback.
-- **Measured on dual MI50 (v0.1.42, ROCm 10, IQ3_S, live single-request traffic of 2026-10-11
-  01:01:09–01:06:34 UTC, 11 requests, one at a time):** one request at a time decodes
-  **44.9–67.1 tok/s** (median 59.2). Cold prefill reaches **601.6 tok/s real** (22,197 new tokens in
-  36.895 s). A warm turn reuses 90 % of its prompt and is accepted at up to **81,681 effective tok/s**
-  (37,026-token prompt in 0.453 s), while its 31 new tokens compute at 68.4 tok/s real — the effective
-  rate is acceptance speed, not prefill throughput. See
+- **Measured on T5810 dual MI50 (v0.1.75.2 `q4_lite`, ROCm 7.10, `Qwen4-35B-A3B-UD-Q4_K_XL`, 2026-12-06,
+  independent GPU 0 `:8081` + GPU 1 `:8082` sharing one 11.52 GB RAM n-gram table, 262K int8 KV + MTP `spec=4`):**
+  solo greedy decode reaches **100.20 tok/s** on `:8081` and **99.50 tok/s** on `:8082` (byte-identical 256-token
+  outputs, 83.9% MTP acceptance); simultaneous dual-MI50 decode aggregates **160.00 tok/s** sum (**140.09 tok/s**
+  wall). Simultaneous cold prefill (`cached_tokens: 0`) runs at **1,074.9 tok/s real** (`:8081`, 7,204 new tokens)
+  and **1,074.7 tok/s real** (`:8082`, 7,985 new tokens), aggregating **2,149.6 tok/s** sum (**1,943.6 tok/s**
+  wall). A warm follow-up turn on `:8081` (99.7% K/V reuse, 7,258 prompt = 7,235 reused + 23 new in `194.2 ms`) is
+  accepted at **37,373.8 tok/s effective** (acceptance speed, not compute throughput) and **118.4 tok/s real**. See
   [MI50 workload results](#mi50-workload-results).
-- **Measured on dual MI50, four concurrent (same v0.1.42 build, 2026-10-10/11 UTC, production
-  `--batch-groups 2` configuration):** four simultaneous greedy decodes of 256 tokens aggregate
-  **87.9 tok/s** (24.2 tok/s per stream). Cold 4-concurrent prefill of ~3,100-token prompts:
-  **405.4–412.5 tok/s real** (400.0–404.8 tok/s aggregate wall); effective equals real because no turn
-  reused K/V.
+- **Archived dual-MI50 Qwen3.8-Flash-Next (v0.1.42, ROCm 10, IQ3_S, 2026-10-10/11):** single-request live traffic
+  44.9–67.1 tok/s decode, 601.6 tok/s cold real prefill; 4-concurrent `--batch-groups 2` 87.9 tok/s aggregate decode,
+  405.4–412.5 tok/s real prefill. Archived in [docs/GFX906.md](docs/GFX906.md).
 
 **`strata-gfx906` is an AMD-focused Strata fork for gfx906 accelerators.** Current T5810 builds use the upstream `STRATA_HIP_GFX906` text engine and the fork HIP GPU vision encoder, both with ROCm 10. The fork wave64 text backend is deprecated for deployment. Both current components target the real `gfx906` architecture. See [current build selection](docs/GFX906.md#deployment-decision-which-gfx906-path-is-current-2026-10-06).
 
@@ -34,84 +36,41 @@ The gfx906 backend is experimental and must be enabled explicitly. The validatio
 
 ## MI50 workload results
 
-This section keeps the **newest** workload observation, plus the four-concurrent measurement of the same
-v0.1.42 build, kept here by owner request. Older observations are archived under their own dated headings
-in [`docs/GFX906.md`](docs/GFX906.md). Entries are operational observations from the dual-MI50 T5810 server
-unless labeled otherwise; the newest entry is a read-only `/metrics` read of the live service carrying the
-owner's real traffic, and says so. Each entry names its decode rate and both prefill rates, and the two
-entries answer different questions: one request at a time versus four simultaneous streams. Do not mix or
-average them.
+This section keeps the **newest** workload observation. Older observations (including the v0.1.42 ROCm 10
+Qwen3.8-Flash-Next IQ3_S live single-request and four-concurrent measurements) are archived under their own dated
+headings in [`docs/GFX906.md`](docs/GFX906.md). Each entry names its decode rate and both prefill rates (**real**
+new tokens/s with `cached_tokens: 0` vs **effective** whole prompt/prompt phase).
 
-### Current observation — v0.1.42 on ROCm 10: single requests on the live service (2026-10-11 01:01:09–01:06:34 UTC, GSQ-RCO IQ3_S)
+### Current observation — v0.1.75.2 (`q4_lite`) on ROCm 7.10: dual-MI50 independent `:8081` & `:8082` with shared RAM n-gram table (2026-12-06, `Qwen4-35B-A3B-UD-Q4_K_XL`)
 
-One read-only `GET /metrics` from the deployed v0.1.42 engine (`0550f3f2…`, merge `7f104978` = upstream
-`61b3fb5d`, vision `709fc4d2…`) serving the owner's real traffic: 11 completed requests in a 325.5-second
-session window, on the production IQ3_S configuration (`--layer-split 24 --batch 4 --batch-groups 2
---kv int8 --kv-resident 32768 --spec 4 --pcie-frac 0`). The requests ran one at a time — every gap to the
-next arrival stamp is at least the earlier request's `duration_s`, and the snapshot reads `running: 1`,
-`queued: 0`, `waiting: 0`, all four batch slots `idle` with `held_tokens 0`, and `outside_slots: 1` — so
-these are **single-request rates**, not batch rates. The payload does not label `time` as a start or a
-completion stamp, so the spacing is strong evidence rather than proof; the live counters are the direct
-evidence that the engine was not batching. Every figure comes from the engine's own counters; no
-client clock is involved. Raw payload and the script that recomputes this table:
-[docs/gfx906-results/20261011-single-request-live](docs/gfx906-results/20261011-single-request-live/README.md).
+Two independent single-MI50 services on T5810 (`build-q4lite-rocm10/strata` `0.1.75.2`, SHA-256 `73e94728…`,
+`origin/gfx906` commit `a60e1ca41`, ROCm 7.10 `/opt/rocm-10.0/core-10.0`): GPU 0 on `0.0.0.0:8081` and GPU 1 on
+`0.0.0.0:8082`, both serving `unsloth/Qwen4-35B-A3B-GGUF` rev `85a51187…` (`UD-Q4_K_XL` trunk40 + Q8_0 MTP +
+`--max-context 262144 --kv int8 --prefill 2048 --no-prefill-borrow --mmap-experts --spec 4 --spec-min-p 0.5`) with
+the verified `C3` MI50 special-kernel pack (`STRATA_Q4_OPT=1`, `STRATA_KQ_DENSE_GFX906=1`, `STRATA_DEQUANT_SIDE=1`,
+`STRATA_HGEMM_GFX906=1`, `STRATA_QFUSE=1`, `STRATA_LFUSE=1`, `STRATA_SMALL_UNR=3`, `STRATA_EXP_MODE=8`,
+`STRATA_PATTN_GFX906=1`, `STRATA_SELECT_SIMT=2`, `STRATA_SELECT_LONG=1`, `STRATA_SCORES_DX=1`,
+`STRATA_TOPK_MULTI=1`, `STRATA_PLE_COMPACT=1`, `STRATA_PLE_COPY_STREAM=1`, `STRATA_PF_FUSED_KQ=1`,
+`STRATA_KQ256=1`). Both processes share **one 10.73 GiB physical RAM copy** of the `IQ4_NL` PLE/n-gram table at
+`/dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf` (`inode 17114`, `/proc/<pid>/smaps`: `Rss = 11,250,256 kB`,
+`Pss = 5,625,128 kB`, `Private = 0 kB` per PID; host RAM `19 / 107 GiB` used, `88 GiB` available). Each MI50 holds
+**10,240 / 10,240 experts (100% resident)** in VRAM (`31.45 / 34.34 GB`, `2,924 MiB` engine free per card,
+`pcie_frac: 0.00`). Greedy (`temperature: 0`, `reasoning_effort: "off"`), server-reported `timings` and `usage`.
+Raw payloads and kernel proofs: [docs/gfx906-results/20261206-qwen4-dual-mi50](docs/gfx906-results/20261206-qwen4-dual-mi50/README.md).
 
 | Rate | Value | How it was measured |
 | --- | ---: | --- |
-| **Decode — one request at a time** | **44.9–67.1 tok/s** (median 59.2, mean 57.5) | `output_tokens / decode_ms` per request; equals the payload's own `decode_tok_s` on all 11 requests |
-| Decode — window aggregate | 7,058 output tokens / 125.47 s = **56.3 tok/s** | `totals.output_tokens / totals.decode_ms`, one stream at a time |
-| **Prefill — real (cold, no reuse)** | **601.6 tok/s** at 22,197 new tokens (36.895 s); **156.9 tok/s** at 618 new tokens (3.940 s) | `(prompt_tokens − reused) / prompt_ms` on the two requests with `reused: 0`; the 618-token case is dominated by fixed prompt-phase overhead |
-| Prefill — real (warm turns, new tokens only) | 58.3–436.4 tok/s (median 159.3) | same formula on the 9 requests that reused K/V |
-| **Prefill — effective (whole prompt / prompt phase)** | **3,107–81,681 tok/s** (median 12,239) | `prompt_tokens / prompt_ms`, reused tokens counted. Best turn: 37,026-token prompt, 36,995 reused, prompt phase 0.453 s. This is how fast a warm turn is accepted, **not** compute throughput. |
+| **Decode — solo single MI50 (256 tokens, MTP `spec=4`)** | **100.20 tok/s** (`:8081`, GPU 0) · **99.50 tok/s** (`:8082`, GPU 1) | `predicted_per_second` on identical 51-token prompt (`cached_tokens: 0`), `2,553.7` / `2,572.1 ms`; MTP `161/192` (83.9%); `:8081` and `:8082` outputs byte-identical |
+| **Decode — simultaneous dual MI50 (256 tok each)** | **160.00 tok/s sum** (`80.50` + `79.50`) · **140.09 tok/s aggregate wall** (`3.65 s`) | Two unique prompts sent simultaneously to `:8081` and `:8082` (`cached_tokens: 0`) |
+| **Prefill — real (cold, simultaneous dual MI50, `cached_tokens: 0`)** | **1,074.9 tok/s** (`:8081`, 7,204 new tok) · **1,074.7 tok/s** (`:8082`, 7,985 new tok) · **2,149.6 tok/s sum** (**1,943.6 tok/s wall** over `7.82 s`) | `(prompt_tokens − cached_tokens) / prompt_ms` on two unique ~7.2K–8.0K prompts sent simultaneously; effective equals real (`cached_tokens: 0`) |
+| Prefill — real (warm follow-up turn, `:8081`, new tokens only) | **118.4 tok/s** (`23` new tokens in `194.2 ms`) | `(7,258 − 7,235) / 0.1942 s`; dominated by fixed turn overhead |
+| **Prefill — effective (warm follow-up turn, `:8081`, whole prompt / prompt phase)** | **37,373.8 tok/s** (`7,258` prompt tokens, `7,235` reused = 99.7%, in `194.2 ms`) | `prompt_tokens / prompt_ms`, reused K/V tokens counted. Acceptance speed only — **not** compute throughput |
 
-Supporting counts from the same window: 318,201 prompt tokens with 286,370 reused (90.0 %) and 31,831 new;
-7,058 output tokens; MTP drafts accepted 4,616 / 6,123 = **75.4 %**; conversation cache 4 slots /
-8,192 MiB with 3 parked (2.30 GiB) and 0 evictions; VRAM 61.26 / 63.97 GiB (engine free 2,186 MiB); host
-RAM 69.99 / 107.96 GiB; GPU 35–46 °C at 133–226 W of the 450 W limit while busy. Every request reported
-`pcie_share: 0`, `ram_blobs: 0` and `file_blobs: 0`, so no expert traffic left VRAM.
-
-Conditions and limits for this entry: one read-only read of a production session carrying owner traffic —
-no controlled rounds, no repeats, no warm-up/cold separation, no client-side timing, and the prompts'
-sampling settings were not recorded. Single-request traffic only: nothing here measures batch or
-`--batch-groups` behaviour, and the in-flight request ran outside the batch slots. `gpu_util` in the payload
-is the mean of both cards (49.5–50 % in all 8 busy samples) and cannot separate an even split from one idle
-card. `live.tok_s` and both `prefill_tok_s_mean` counters were **not** used as rates (see the
-metric-accounting finding in `docs/GFX906.md`). Not measured: accuracy, MI60, full-262K-context, long soak,
-concurrency, and PCIe or disk traffic (those counters are `null` on this host).
-
-### Same-build companion — v0.1.42 on ROCm 10: four concurrent slots (2026-10-10/11 UTC, GSQ-RCO IQ3_S)
-
-The **same** v0.1.42 engine as above (SHA256 `0550f3f2…`, merge `7f104978` = upstream `61b3fb5d`, vision
-`709fc4d2…`) on the production IQ3_S configuration (`--layer-split 24 --batch 4 --batch-groups 2
---kv int8 --kv-resident 32768 --spec 4 --pcie-frac 0 --adapt-every 0 --trim-stage-weights --vision`),
-measured on the T5810 dual MI50. The engine logged **100 % of experts resident in VRAM on both cards**, so
-no CPU expert path is involved. Greedy (`temperature 0`), thinking disabled. The config carries
-`--spec 4 --mtp …/mtp/rt --mtp-window 32768`; with `--batch-groups 2` the batch window runs no slot
-drafters, so these four-concurrent decode figures carry no batch-window speculation. Rounds:
-1 warm-up + 5 measured decode rounds (4 unique short prompts sent simultaneously, `max_tokens 256`) and
-1 warm-up + 3 measured prefill rounds (4 unique ~3,100-token prompts from disjoint entry ranges,
-`max_tokens 8`). Numbers come from the server's final streaming chunk (`timings`), cross-checked against
-the engine log's prompt lines. Full method, prompts and raw results:
-[docs/gfx906-results/20261010-batchgroups-ab](docs/gfx906-results/20261010-batchgroups-ab/README.md);
-the deployment record is in
-[docs/GFX906.md](docs/GFX906.md#batch-groups-ab-on-the-t5810-dual-mi50---batch-groups-1---batch-mtp-vs---batch-groups-2-four-concurrent-2026-10-1011-utc).
-
-| Rate | Four concurrent, `--batch-groups 2` |
-| --- | ---: |
-| **Decode — four concurrent 256-token greedy streams, aggregate** (median of 5 rounds) | **87.9 tok/s** (rounds 87.7–88.1 after a 76.9 first round) |
-| Decode — per stream, server-reported (median) | 24.2 tok/s |
-| **Prefill — real** (4 concurrent ~3,100-token prompts, `cached_tokens: 0`, engine-log reads) | 405.4–412.5 tok/s |
-| Prefill — aggregate wall, 4 concurrent (3 rounds) | 400.0–404.8 tok/s |
-| Prefill — effective (whole prompt / prompt phase) | equal to real in every measured round (`cached_tokens 0`); no warm-turn reuse measured |
-| TTFB (median) | 2.6 s (admissions are serialized) |
-
-Conditions and limits for this entry: one measurement set on the production configuration, 1 warm-up +
-5 measured decode rounds and 1 + 3 measured prefill rounds as listed, client on the server host reading
-server-side `timings`; every decode round verified `finish_reason=length` and `cached_tokens 0`. Not
-measured: sampled decoding, prompts arriving beside decoders, more than 4 concurrent requests, MI60, long
-soak, accuracy beyond those per-round checks. The evidence directory keeps its original comparison label;
-the figures quoted here are the `--batch-groups 2` configuration, which is what the production launcher
-`run-iq3-s.json` runs.
+Conditions and limits for this entry: single-round live HTTP measurements per workload (`temperature: 0`,
+`reasoning_effort: "off"`), client on server host reading server `timings` and `usage`. Not measured: multi-round
+variance, sampled decoding, thinking-mode (`high`/`xhigh`) long chains, full-262K KV fill, `--batch > 1`, vision,
+long soak, or MI60 hardware. Earlier v0.1.42 ROCm 10 Qwen3.8-Flash-Next IQ3_S observations (single-request live and
+four-concurrent `--batch-groups 2`) remain archived verbatim in [`docs/GFX906.md`](docs/GFX906.md).
 
 ## What this fork supports
 

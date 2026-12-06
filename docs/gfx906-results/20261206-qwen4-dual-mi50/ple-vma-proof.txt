@@ -1,0 +1,18 @@
+PID 3150737 (HIP_VISIBLE_DEVICES=0):
+  VMA: 7b11c0d6c000-7b146f800000 r--p 00000000 00:1a 17114                      /dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf
+  Size:           11250256 kB
+  Rss:            11250256 kB
+  Pss:             5625128 kB
+  Shared_Clean:          0 kB
+  Shared_Dirty:   11250256 kB
+  Private_Clean:         0 kB
+  Private_Dirty:         0 kB
+PID 3150741 (HIP_VISIBLE_DEVICES=1):
+  VMA: 70b396f6c000-70b645a00000 r--p 00000000 00:1a 17114                      /dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf
+  Size:           11250256 kB
+  Rss:            11250256 kB
+  Pss:             5625128 kB
+  Shared_Clean:          0 kB
+  Shared_Dirty:   11250256 kB
+  Private_Clean:         0 kB
+  Private_Dirty:         0 kB

@@ -1,0 +1,3 @@
+Filesystem                         Size  Used Avail Use% Mounted on
+tmpfs                               54G   11G   44G  20% /dev/shm
+/dev/mapper/ubuntu--vg-ubuntu--lv  232G  189G   32G  86% /

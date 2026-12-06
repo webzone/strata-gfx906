@@ -1,0 +1,319 @@
+{
+  "timestamp_utc": "2026-12-06T23:33:49Z",
+  "runs": {
+    "solo_decode_8081": {
+      "port": 8081,
+      "wall_s": 2.8585,
+      "response": {
+        "id": "chatcmpl-af4d7ab0c45345d5aa6f9f00",
+        "object": "chat.completion",
+        "created": 1796600029,
+        "model": "Qwen4-35B-A3B-UD-Q4_K_XL",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "```python\n\"\"\"Thread-safe bounded ring buffer implementation.\"\"\"\n\nimport threading\nfrom collections import deque\nfrom typing import Any, Optional\n\n\nclass BoundedRingBuffer:\n    \"\"\"A thread-safe, fixed-capacity ring buffer (circular queue).\n\n    When the buffer is full and a new item is put, the oldest item is\n    silently discarded.  All public methods are safe to call from\n    multiple threads concurrently.\n\n    Parameters\n    ----------\n    capacity : int\n        Maximum number of items the buffer can hold.  Must be > 0.\n\n    Raises\n    ------\n    ValueError\n        If *capacity* is not a positive integer.\n\n    Examples\n    --------\n    >>> buf = BoundedRingBuffer(capacity=3)\n    >>> buf.put(\"a\")\n    >>> buf.put(\"b\")\n    >>> buf.put(\"c\")\n    >>> buf.put(\"d\")          # \"a\" is evicted\n    >>> buf.get()\n    'b'\n    >>> buf.peek()\n    'c'\n    >>> len(buf)\n    2\n    \"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        if not isinstance(capacity,"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 51,
+          "completion_tokens": 256,
+          "total_tokens": 307,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 51,
+          "prompt_ms": 291.0,
+          "prompt_per_token_ms": 5.706,
+          "prompt_per_second": 175.3,
+          "predicted_n": 256,
+          "predicted_ms": 2553.7,
+          "predicted_per_token_ms": 9.975,
+          "predicted_per_second": 100.2,
+          "draft_n": 192,
+          "draft_n_accepted": 161
+        }
+      }
+    },
+    "solo_decode_8082": {
+      "port": 8082,
+      "wall_s": 2.8649,
+      "response": {
+        "id": "chatcmpl-5a65319a6b0f440cbe515505",
+        "object": "chat.completion",
+        "created": 1796600032,
+        "model": "Qwen4-35B-A3B-UD-Q4_K_XL",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "```python\n\"\"\"Thread-safe bounded ring buffer implementation.\"\"\"\n\nimport threading\nfrom collections import deque\nfrom typing import Any, Optional\n\n\nclass BoundedRingBuffer:\n    \"\"\"A thread-safe, fixed-capacity ring buffer (circular queue).\n\n    When the buffer is full and a new item is put, the oldest item is\n    silently discarded.  All public methods are safe to call from\n    multiple threads concurrently.\n\n    Parameters\n    ----------\n    capacity : int\n        Maximum number of items the buffer can hold.  Must be > 0.\n\n    Raises\n    ------\n    ValueError\n        If *capacity* is not a positive integer.\n\n    Examples\n    --------\n    >>> buf = BoundedRingBuffer(capacity=3)\n    >>> buf.put(\"a\")\n    >>> buf.put(\"b\")\n    >>> buf.put(\"c\")\n    >>> buf.put(\"d\")          # \"a\" is evicted\n    >>> buf.get()\n    'b'\n    >>> buf.peek()\n    'c'\n    >>> len(buf)\n    2\n    \"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        if not isinstance(capacity,"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 51,
+          "completion_tokens": 256,
+          "total_tokens": 307,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 51,
+          "prompt_ms": 288.0,
+          "prompt_per_token_ms": 5.647,
+          "prompt_per_second": 177.1,
+          "predicted_n": 256,
+          "predicted_ms": 2572.1,
+          "predicted_per_token_ms": 10.047,
+          "predicted_per_second": 99.5,
+          "draft_n": 192,
+          "draft_n_accepted": 161
+        }
+      }
+    },
+    "concurrent_decode": {
+      "wall_s": 3.6547,
+      "g0_8081": {
+        "port": 8081,
+        "wall_s": 3.61,
+        "response": {
+          "id": "chatcmpl-a7c5467a04354b19bf5efc67",
+          "object": "chat.completion",
+          "created": 1796600035,
+          "model": "Qwen4-35B-A3B-UD-Q4_K_XL",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "# Binary Min-Heap Implementation in Python\n\n## Complete Implementation\n\n```python\n\"\"\"\nBinary Min-Heap Implementation\n==============================\nA clean, efficient binary min-heap supporting:\n  - push(item)    : Insert a new element\n  - pop()         : Remove and return the minimum element\n  - peek()        : Return the minimum element without removing it\n  - heapify(list) : Build a heap from an unsorted list (O(n) bottom-up)\n\nInternal representation: a flat list satisfying the min-heap property,\nwhere every parent node is \u2264 its children.\n\nIndex relationships for node at index i:\n  - parent(i)     = (i - 1) // 2\n  - left(i)       = 2*i + 1\n  - right(i)      = 2*i + 2\n\"\"\"\n\nfrom typing import List, Optional, Any\n\n\nclass MinHeap:\n    \"\"\"\n    A binary min-heap backed by a dynamic list.\n\n    Time Complexities:\n        push        : O(log n)\n        pop         : O(log n)\n        peek        : O(1)\n        heapify     : O(n)  (bottom-up construction"
+              },
+              "finish_reason": "length"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 47,
+            "completion_tokens": 256,
+            "total_tokens": 303,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 47,
+            "prompt_ms": 420.9,
+            "prompt_per_token_ms": 8.955,
+            "prompt_per_second": 111.7,
+            "predicted_n": 256,
+            "predicted_ms": 3180.0,
+            "predicted_per_token_ms": 12.422,
+            "predicted_per_second": 80.5,
+            "draft_n": 190,
+            "draft_n_accepted": 146
+          }
+        }
+      },
+      "g1_8082": {
+        "port": 8082,
+        "wall_s": 3.6412,
+        "response": {
+          "id": "chatcmpl-e3aaa77a2fdf4ca59552d7c8",
+          "object": "chat.completion",
+          "created": 1796600035,
+          "model": "Qwen4-35B-A3B-UD-Q4_K_XL",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "# Trie (Prefix Tree) \u2014 Complete Implementation\n\n## Design Overview\n\n```\n        root\n       / | \\\n      a  b  c\n      |       \\\n      t        o\n      |        |\n      s        k\n      |        |\n     (star)   (star)\n\nWords: \"ats\", \"bo\"\nEach node: dict of children + is_end_of_word flag\n```\n\n## Full Implementation\n\n```python\nfrom typing import Optional\n\n\nclass TrieNode:\n    \"\"\"A single node in the trie.\"\"\"\n\n    __slots__ = \"children\", \"is_end_of_word\", \"word_count\"\n    # __slots__ reduces per-instance memory overhead (no __dict__)\n\n    def __init__(self):\n        self.children: dict[str, \"TrieNode\"] = {}\n        self.is_end_of_word: bool = False\n        self.word_count: int = 0  # how many times this word was inserted\n\n\nclass Trie:\n    \"\"\"\n    Trie (Prefix Tree) supporting:\n        - insert(word)\n        - search(word)\n        - starts_with(prefix)\n        - delete(word)\n        - words_with_prefix(prefix)  [bonus]"
+              },
+              "finish_reason": "length"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 48,
+            "completion_tokens": 256,
+            "total_tokens": 304,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 48,
+            "prompt_ms": 417.2,
+            "prompt_per_token_ms": 8.692,
+            "prompt_per_second": 115.1,
+            "predicted_n": 256,
+            "predicted_ms": 3219.2,
+            "predicted_per_token_ms": 12.575,
+            "predicted_per_second": 79.5,
+            "draft_n": 187,
+            "draft_n_accepted": 142
+          }
+        }
+      }
+    },
+    "concurrent_cold_prefill": {
+      "wall_s": 7.815,
+      "g0_8081": {
+        "port": 8081,
+        "wall_s": 7.2075,
+        "response": {
+          "id": "chatcmpl-1e84f96a1e1b4d869585d4f7",
+          "object": "chat.completion",
+          "created": 1796600039,
+          "model": "Qwen4-35B-A3B-UD-Q4_K_XL",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "The hardware discussed is the **AMD Instinct MI50** GPU (based on the gfx906 architecture with HBM2 memory), specifically its compute"
+              },
+              "finish_reason": "length"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 7204,
+            "completion_tokens": 32,
+            "total_tokens": 7236,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 7204,
+            "prompt_ms": 6702.0,
+            "prompt_per_token_ms": 0.93,
+            "prompt_per_second": 1074.9,
+            "predicted_n": 32,
+            "predicted_ms": 485.5,
+            "predicted_per_token_ms": 15.172,
+            "predicted_per_second": 65.9,
+            "draft_n": 26,
+            "draft_n_accepted": 14
+          }
+        }
+      },
+      "g1_8082": {
+        "port": 8082,
+        "wall_s": 7.813,
+        "response": {
+          "id": "chatcmpl-8c7562147f38410ca13a95d4",
+          "object": "chat.completion",
+          "created": 1796600039,
+          "model": "Qwen4-35B-A3B-UD-Q4_K_XL",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "The text discusses a **sparse Mixture-of-Experts (MoE)** model architecture \u2014 specifically, a variant of the Qwen model family (labeled \""
+              },
+              "finish_reason": "length"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 7985,
+            "completion_tokens": 32,
+            "total_tokens": 8017,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 7985,
+            "prompt_ms": 7430.1,
+            "prompt_per_token_ms": 0.931,
+            "prompt_per_second": 1074.7,
+            "predicted_n": 32,
+            "predicted_ms": 371.8,
+            "predicted_per_token_ms": 11.619,
+            "predicted_per_second": 86.1,
+            "draft_n": 22,
+            "draft_n_accepted": 16
+          }
+        }
+      }
+    },
+    "warm_turn_8081": {
+      "port": 8081,
+      "wall_s": 0.4971,
+      "response": {
+        "id": "chatcmpl-8177e4b67f244f8da8de0aca",
+        "object": "chat.completion",
+        "created": 1796600046,
+        "model": "Qwen4-35B-A3B-UD-Q4_K_XL",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "1. **AMD Instinct MI50**\n2. **gfx906**\n3. **HBM2**"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 7258,
+          "completion_tokens": 28,
+          "total_tokens": 7286,
+          "prompt_tokens_details": {
+            "cached_tokens": 7235
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "timings": {
+          "cache_n": 7235,
+          "prompt_n": 23,
+          "prompt_ms": 194.2,
+          "prompt_per_token_ms": 8.443,
+          "prompt_per_second": 118.4,
+          "predicted_n": 28,
+          "predicted_ms": 294.2,
+          "predicted_per_token_ms": 10.507,
+          "predicted_per_second": 95.2,
+          "draft_n": 21,
+          "draft_n_accepted": 17
+        }
+      }
+    }
+  }
+}
