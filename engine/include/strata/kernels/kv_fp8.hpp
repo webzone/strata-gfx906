@@ -21,8 +21,10 @@
 #else
 #define STRATA_KVF8_MEMCPY std::memcpy
 #endif
-#if defined(__CUDACC__) || defined(__HIPCC__)
+#if defined(__CUDACC__)
 #define STRATA_KVF8_HD __host__ __device__ __forceinline__
+#elif defined(__HIPCC__)
+#define STRATA_KVF8_HD __host__ __device__ __attribute__((always_inline)) inline
 #else
 #define STRATA_KVF8_HD inline
 #endif
