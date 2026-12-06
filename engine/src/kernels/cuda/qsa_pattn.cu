@@ -13,7 +13,9 @@
 // Only the default variant of the contributor's PR (#3943) is kept: ps_score_x_kernel + ps_value_d4_kernel.
 #include "strata/kernels/qsa_pattn.hpp"
 #include "strata/kernels/kv_q8.hpp"
+#include "strata/kernels/gfx_arch.hpp"
 #include "strata/core/geometry.hpp"
+#include "s26_tsum.cuh"
 
 #include <cuda_runtime.h>
 
@@ -22,8 +24,8 @@
 #include <cstdlib>
 #include <cstring>
 
-#if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
-#define STRATA_PATTN_BUILT 1   // the CUDA build with STRATA_EXPERIMENTAL_SM60 only (not HIP, not Metal)
+#if (!defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)) || defined(STRATA_HIP_GFX906)
+#define STRATA_PATTN_BUILT 1   // CUDA STRATA_EXPERIMENTAL_SM60 and AMD MI50/MI60 STRATA_HIP_GFX906 builds
 #include <cuda_fp16.h>
 #else
 #define STRATA_PATTN_BUILT 0
@@ -31,19 +33,25 @@
 
 namespace strata::kernels {
 
-// STRATA_PATTN_SM60=1 turns it on (a tester switch, read once).  In a build without the sm_6x kernels it says so and stays off.
+// STRATA_PATTN_SM60=1 or STRATA_PATTN_GFX906=1 turns it on (opt-in, read once).
 int pattn_mode() {
     static const int m = [] {
-        const char* v = std::getenv("STRATA_PATTN_SM60");
+        const char* v = std::getenv("STRATA_PATTN_GFX906");
+        if (v == nullptr || *v == '\0') v = std::getenv("STRATA_PATTN_SM60");
         const int x = v != nullptr && *v != '\0' ? std::atoi(v) : 0;
         if (x == 0) return 0;
 #if STRATA_PATTN_BUILT
+#if defined(STRATA_HIP_GFX906)
+        std::fprintf(stderr, "strata pattn: gfx906 opt-in (%d): QSA prompt attention on score/value kernels "
+                             "(bit for bit qsa_decode_attn_batch; int8 K/V)\n", x);
+#else
         std::fprintf(stderr, "strata pattn: STRATA_PATTN_SM60=%d: the prompt path's QSA attention on the sm_6x score / "
                              "value kernels (bit for bit qsa_decode_attn_batch; int8 K/V)\n", x);
+#endif
         return 1;
 #else
-        std::fprintf(stderr, "strata pattn: STRATA_PATTN_SM60 is set, but this build has no sm_6x kernels "
-                             "(CUDA with STRATA_EXPERIMENTAL_SM60 only); the usual attention runs\n");
+        std::fprintf(stderr, "strata pattn: STRATA_PATTN_SM60 / STRATA_PATTN_GFX906 is set, but this build has no "
+                             "score/value kernels; the usual attention runs\n");
         return 0;
 #endif
     }();
@@ -54,25 +62,26 @@ int pattn_mode() {
 namespace {
 
 constexpr int HD = 256;
-constexpr int G = 12;
+constexpr int G = strata::core::kCompiledGeometry.n_head / strata::core::kCompiledGeometry.n_head_kv;
 static_assert(HD == strata::core::kCompiledGeometry.head_dim &&
-              G == strata::core::kCompiledGeometry.n_head / strata::core::kCompiledGeometry.n_head_kv,
-              "qsa_pattn is compiled for core/geometry.hpp");
+              G == strata::core::kCompiledGeometry.n_head / strata::core::kCompiledGeometry.n_head_kv &&
+              (G == 12 || G == 8),
+              "qsa_pattn is compiled for core/geometry.hpp (G=12 or G=8)");
 constexpr int CHUNK = 64;
 constexpr int THREADS = 256;
 constexpr int WARPS = THREADS / 32;
 constexpr int NSC = HD / KV_Q8_GROUP;   // scales per row (4)
 
 __device__ __forceinline__ float warp_sum_x(float v) {
-    v += __shfl_xor_sync(0xffffffffu, v, 16); v += __shfl_xor_sync(0xffffffffu, v, 8);
-    v += __shfl_xor_sync(0xffffffffu, v, 4); v += __shfl_xor_sync(0xffffffffu, v, 2);
-    v += __shfl_xor_sync(0xffffffffu, v, 1);
+    v += s26ts::xmov<16>(v); v += s26ts::xmov<8>(v);
+    v += s26ts::xmov<4>(v); v += s26ts::xmov<2>(v);
+    v += s26ts::xmov<1>(v);
     return v;
 }
 __device__ __forceinline__ float warp_max_x(float v) {
-    v = fmaxf(v, __shfl_xor_sync(0xffffffffu, v, 16)); v = fmaxf(v, __shfl_xor_sync(0xffffffffu, v, 8));
-    v = fmaxf(v, __shfl_xor_sync(0xffffffffu, v, 4)); v = fmaxf(v, __shfl_xor_sync(0xffffffffu, v, 2));
-    v = fmaxf(v, __shfl_xor_sync(0xffffffffu, v, 1));
+    v = fmaxf(v, s26ts::xmov<16>(v)); v = fmaxf(v, s26ts::xmov<8>(v));
+    v = fmaxf(v, s26ts::xmov<4>(v)); v = fmaxf(v, s26ts::xmov<2>(v));
+    v = fmaxf(v, s26ts::xmov<1>(v));
     return v;
 }
 
@@ -132,8 +141,12 @@ constexpr int NCM = 33;   // chunks the value kernel keeps (cap <= 2112)
 // codes and that cell's outputs are not stored (it gets -FLT_MAX).  25 shuffles, 25 adds and 4 selects per pair
 // instead of 2 x (15 + 15 + ~30).
 __device__ __forceinline__ int px_head(int i, int lane) {
-    const int b3 = (lane >> 3) & 1, b2 = (lane >> 2) & 1;
-    return 6 * ((i / 6) ^ b3) + ((i % 6 + 3 * b2) % 6);
+    if constexpr (G == 8) {
+        return i ^ ((lane >> 1) & 7);
+    } else {
+        const int b3 = (lane >> 3) & 1, b2 = (lane >> 2) & 1;
+        return 6 * ((i / 6) ^ b3) + ((i % 6 + 3 * b2) % 6);
+    }
 }
 __device__ __forceinline__ void load_q_perm(const float* __restrict__ qh, int lane, float4 (&qa)[G], float4 (&qb)[G]) {
 #pragma unroll
@@ -159,7 +172,8 @@ __device__ __forceinline__ void score_chunk_x(const float4 (&qa)[G], const float
                                               int n_here, float scale, int warp, int lane) {
     const bool h16 = (lane & 16) != 0, h2 = (lane & 2) != 0, even = (lane & 1) == 0;
     const int hb = 6 * ((lane >> 3) & 1) + 3 * ((lane >> 2) & 1);
-    const int h0 = hb + (h2 ? 2 : 0), h1 = hb + 1;
+    const int h0 = (G == 8) ? ((lane >> 1) & 7) : (hb + (h2 ? 2 : 0));
+    const int h1 = hb + 1;
 #pragma unroll UNR
     for (int i = 0; i < CHUNK / WARPS; i += 2) {
         const int ca = warp + WARPS * i, cb = warp + WARPS * (i + 1);
@@ -178,22 +192,34 @@ __device__ __forceinline__ void score_chunk_x(const float4 (&qa)[G], const float
             for (int s = 0; s < G; ++s) p2[s] = dot8(k8, qa[s], qb[s]);
             dequant8(sk[c1], sks[c1][lane >> 3], lane, k8);
 #pragma unroll
-            for (int s = 0; s < G; ++s) r[s] = dot8(k8, qa[s], qb[s]) + __shfl_xor_sync(0xffffffffu, p2[s], 16);
+            for (int s = 0; s < G; ++s) r[s] = dot8(k8, qa[s], qb[s]) + s26ts::xmov<16>(p2[s]);
         }
-        float r6[6];
-#pragma unroll
-        for (int s = 0; s < 6; ++s) r6[s] = r[s] + __shfl_xor_sync(0xffffffffu, r[s + 6], 8);
-        float r3[3];
-#pragma unroll
-        for (int s = 0; s < 3; ++s) r3[s] = r6[s] + __shfl_xor_sync(0xffffffffu, r6[s + 3], 4);
-        const float x0 = (h2 ? r3[2] : r3[0]) + __shfl_xor_sync(0xffffffffu, h2 ? r3[0] : r3[2], 2);
-        const float x1 = r3[1] + __shfl_xor_sync(0xffffffffu, r3[1], 2);
-        const float o0 = x0 + __shfl_xor_sync(0xffffffffu, x0, 1);
-        const float o1 = x1 + __shfl_xor_sync(0xffffffffu, x1, 1);
         const bool vmine = h16 ? vb : va;
-        if (even && vmine) {
-            sp[h0][c1] = o0 * scale;
-            if (!h2) sp[h1][c1] = o1 * scale;
+        if constexpr (G == 8) {
+            float r4[4];
+#pragma unroll
+            for (int s = 0; s < 4; ++s) r4[s] = r[s] + s26ts::xmov<8>(r[s + 4]);
+            float r2[2];
+#pragma unroll
+            for (int s = 0; s < 2; ++s) r2[s] = r4[s] + s26ts::xmov<4>(r4[s + 2]);
+            const float r1 = r2[0] + s26ts::xmov<2>(r2[1]);
+            const float o0 = r1 + s26ts::xmov<1>(r1);
+            if (even && vmine) sp[h0][c1] = o0 * scale;
+        } else {
+            float r6[6];
+#pragma unroll
+            for (int s = 0; s < 6; ++s) r6[s] = r[s] + s26ts::xmov<8>(r[s + 6]);
+            float r3[3];
+#pragma unroll
+            for (int s = 0; s < 3; ++s) r3[s] = r6[s] + s26ts::xmov<4>(r6[s + 3]);
+            const float x0 = (h2 ? r3[2] : r3[0]) + s26ts::xmov<2>(h2 ? r3[0] : r3[2]);
+            const float x1 = r3[1] + s26ts::xmov<2>(r3[1]);
+            const float o0 = x0 + s26ts::xmov<1>(x0);
+            const float o1 = x1 + s26ts::xmov<1>(x1);
+            if (even && vmine) {
+                sp[h0][c1] = o0 * scale;
+                if (!h2) sp[h1][c1] = o1 * scale;
+            }
         }
         if (lane < G) {
             if (!va) sp[lane][ca] = -FLT_MAX;
@@ -318,8 +344,14 @@ __global__ void __launch_bounds__(64) ps_value_d4_kernel(QsaAttnPools p, const i
             const float v0 = (float) (int8_t) (codes & 0xFF) * sc, v1 = (float) (int8_t) ((codes >> 8) & 0xFF) * sc;
             const float v2 = (float) (int8_t) ((codes >> 16) & 0xFF) * sc, v3 = (float) (int8_t) (codes >> 24) * sc;
             const float4* w4 = reinterpret_cast<const float4*>(spt[cl]);
-            const float4 w0 = w4[0], w1 = w4[1], w2 = w4[2];
-            const float ww[G] = {w0.x, w0.y, w0.z, w0.w, w1.x, w1.y, w1.z, w1.w, w2.x, w2.y, w2.z, w2.w};
+            float ww[G];
+            const float4 w0 = w4[0], w1 = w4[1];
+            ww[0] = w0.x; ww[1] = w0.y; ww[2] = w0.z; ww[3] = w0.w;
+            ww[4] = w1.x; ww[5] = w1.y; ww[6] = w1.z; ww[7] = w1.w;
+            if constexpr (G == 12) {
+                const float4 w2 = w4[2];
+                ww[8] = w2.x; ww[9] = w2.y; ww[10] = w2.z; ww[11] = w2.w;
+            }
 #pragma unroll
             for (int h = 0; h < G; ++h) {
                 a[0][h] = fmaf(ww[h], v0, a[0][h]);
@@ -382,7 +414,20 @@ __global__ void __launch_bounds__(64) ps_value_d4_kernel(QsaAttnPools p, const i
     }
 }
 
-bool sm6x_device() {
+bool pattn_device_ok() {
+#if defined(STRATA_HIP_GFX906)
+    static int ok[64] = {};
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) { cudaGetLastError(); return false; }
+    if (ok[dev] == 0) {
+        cudaDeviceProp prop{};
+        const bool yes = cudaGetDeviceProperties(&prop, dev) == cudaSuccess &&
+                         strata::kernels::gfx_arch_is_gfx906(prop.gcnArchName);
+        if (!yes) (void) cudaGetLastError();
+        ok[dev] = yes ? 1 : -1;
+    }
+    return ok[dev] > 0;
+#else
     static int cc[64] = {};
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) { cudaGetLastError(); return false; }
@@ -395,6 +440,7 @@ bool sm6x_device() {
         cc[dev] = major;
     }
     return cc[dev] == 6;
+#endif
 }
 
 }  // namespace
@@ -402,7 +448,7 @@ bool sm6x_device() {
 bool qsa_pattn_batch(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps, int64_t cap,
                      const QsaShapes& s, float* scratch, uint64_t scratch_floats, float* attn, int64_t n_q,
                      void* stream) {
-    return sm6x_device() && qsa_pattn_batch_any_arch(q, pools, ids, steps, cap, s, scratch, scratch_floats, attn, n_q, stream);
+    return pattn_device_ok() && qsa_pattn_batch_any_arch(q, pools, ids, steps, cap, s, scratch, scratch_floats, attn, n_q, stream);
 }
 
 bool qsa_pattn_batch_any_arch(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,

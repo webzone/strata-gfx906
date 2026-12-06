@@ -42,6 +42,9 @@
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
+#if defined(STRATA_HIP_GFX906)
+#include "gfx906_kit/gfx906_gguf_dot.cuh"
+#endif
 
 #include <algorithm>
 #include <cstdint>
@@ -2620,23 +2623,25 @@ void small_f32(const void* weights, const float* x, void* scratch_q8_1,
     small_mmvq<Weight, Qi>(weights, scratch_q8_1, y, n_in, n_out, ncols, stream);
 }
 
-// STRATA_Q8_SM60=1 (opt-in, written for Pascal GP100): every Q8_0 dense matrix and the head get the packed planes
-// below and run q8sm60::kernel on them (q8_sm60.cuh) instead of the exact kernels.
+// STRATA_Q8_SM60=1 / STRATA_Q8_GFX906=1 (opt-in): every Q8_0 dense matrix and the head get the packed planes
+// below and run q8sm60::kernel on them (q8_sm60.cuh, native sdot4 on gfx906) instead of the exact kernels.
 bool q8_sm60_on() {
-#if defined(__HIPCC__)
-    return false;   // a CUDA kernel for one NVIDIA chip: HIP builds never compile it
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+    return false;
 #else
     static const bool on = [] {
-        const char* v = std::getenv("STRATA_Q8_SM60");
+        const char* v = std::getenv("STRATA_Q8_GFX906");
+        if (v == nullptr || v[0] == '\0') v = std::getenv("STRATA_Q8_SM60");
         const bool yes = v && v[0] == '1' && v[1] == '\0';
-        if (yes) std::fprintf(stderr, "strata q8 sm60: Q8_0 decode GEMVs on the Pascal kernel (STRATA_Q8_SM60=1)\n");
+        if (yes) std::fprintf(stderr, "strata q8 packed-lds: Q8_0 decode GEMVs on the LDS-staged packed kernel "
+                                      "(STRATA_Q8_GFX906 / STRATA_Q8_SM60=1)\n");
         return yes;
     }();
     return on;
 #endif
 }
 bool q8_inplace_on() {
-#if defined(__HIPCC__)
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
     return false;
 #else
     static const bool on = [] {
@@ -2656,8 +2661,11 @@ int q8_inplace_min_out() {
     }();
     return v;
 }
-#if !defined(__HIPCC__)
+#if !defined(__HIPCC__) || defined(STRATA_HIP_GFX906)
 #include "q8_sm60.cuh"
+#endif
+#if defined(STRATA_HIP_GFX906)
+#include "kq_dense_gfx906.cuh"
 #endif
 
 // ============================ STRATA_Q8_PACKED=1: the packed Q8_0 decode layout (opt-in) ============================
@@ -2766,7 +2774,7 @@ bool q8_packed_shape(int n_in, int n_out) {   // the shapes native_q8_0_packed_k
 
 bool q8_packed_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream) {
     auto& registry = q8_packed_registry();
-#if !defined(__HIPCC__)
+#if !defined(__HIPCC__) || defined(STRATA_HIP_GFX906)
     if ((q8_sm60_on() || q8_inplace_on()) && !registry.empty()) {
         const auto found = registry.find(weights);
         if (found != registry.end() && found->second.n_in == n_in && found->second.n_out == n_out) {
@@ -2995,7 +3003,7 @@ bool native_q8_0_packed_eligible(int n_in, int n_out) {
 }
 
 bool native_q8_0_inplace_enabled() {
-#if defined(__HIPCC__)
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
     return false;
 #else
     return q8_inplace_on();
@@ -3003,7 +3011,7 @@ bool native_q8_0_inplace_enabled() {
 }
 
 bool native_q8_0_inplace_eligible(int n_in, int n_out) {
-#if defined(__HIPCC__)
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
     (void) n_in; (void) n_out;
     return false;
 #else
@@ -3043,7 +3051,7 @@ bool native_q8_0_sm60_pack_quiet(const void* weights, int n_in, int n_out, const
 
 namespace {
 bool q8_sm60_pack_impl(const void* weights, int n_in, int n_out, const char* what, bool quiet) {
-#if defined(__HIPCC__)
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
     (void) weights; (void) n_in; (void) n_out; (void) what; (void) quiet;
     return false;
 #else
@@ -3109,7 +3117,7 @@ void native_q8_0_packed_register(const void* gguf_weights, const void* packed, i
 void native_q8_0_packed_unregister(const void* gguf_weights) { q8_packed_registry().erase(gguf_weights); }
 
 bool native_q8_0_sm60_pack_in_place(void* weights, int n_in, int n_out, const char* what) {
-#if defined(__HIPCC__)
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
     (void) weights; (void) n_in; (void) n_out; (void) what;
     return false;
 #else
@@ -3317,6 +3325,9 @@ void native_q5_k_mmvq(const void* weights, const void* x_q8_1, float* y,
     validate_pointer(y);
     validate_stream(stream);
     if (rdna_kq_mmvq(13, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+#if defined(STRATA_HIP_GFX906)
+    if (kq906::launch<13>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+#endif
     STRATA_WAVE_MMVQ(Q5KTraits)
     if (ncols > 1) {
         launch_multi<Q5KTraits>(weights, x_q8_1, y, n_in, n_out, ncols, stream);
@@ -3524,6 +3535,9 @@ void native_iq4_xs_mmvq(const void* weights, const void* x_q8_1, float* y,
     validate_pointer(y);
     validate_stream(stream);
     if (rdna_kq_mmvq(23, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+#if defined(STRATA_HIP_GFX906)
+    if (kq906::launch<23>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+#endif
     STRATA_WAVE_MMVQ(IQ4XSTraits)
     if (ncols > 1) {
         launch_multi<IQ4XSTraits>(weights, x_q8_1, y, n_in, n_out, ncols, stream);
@@ -3565,6 +3579,9 @@ void native_q4_k_mmvq(const void* weights, const void* x_q8_1, float* y,
     validate_pointer(y);
     validate_stream(stream);
     if (rdna_kq_mmvq(12, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+#if defined(STRATA_HIP_GFX906)
+    if (kq906::launch<12>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+#endif
     STRATA_WAVE_MMVQ(Q4KTraits)
     if (ncols > 1) {
         launch_multi<Q4KTraits>(weights, x_q8_1, y, n_in, n_out, ncols, stream);
@@ -3607,6 +3624,9 @@ void native_q6_k_mmvq(const void* weights, const void* x_q8_1, float* y,
     validate_pointer(y);
     validate_stream(stream);
     if (rdna_q6k_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+#if defined(STRATA_HIP_GFX906)
+    if (kq906::launch<14>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+#endif
     STRATA_WAVE_MMVQ(Q6KTraits)
     if (ncols > 1) {
         launch_multi<Q6KTraits>(weights, x_q8_1, y, n_in, n_out, ncols, stream);
@@ -3641,6 +3661,14 @@ void native_q6_k_f32(const void* weights, const float* x, void* scratch_q8_1,
 
 void native_q4_0_mmvq(const void* weights, const void* x_q8_1, float* y,
                        int n_in, int n_out, int ncols, void* stream) {
+#if defined(STRATA_HIP_GFX906)
+    if (kq906::enabled()) {
+        validate_shape(n_in, ncols, 32);
+        if (n_out <= 0) throw std::invalid_argument("native MMVQ requires n_out > 0");
+        validate_pointer(weights); validate_pointer(x_q8_1); validate_pointer(y); validate_stream(stream);
+        if (kq906::launch<2>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+    }
+#endif
     small_mmvq<Q40Block, 4>(weights, x_q8_1, y, n_in, n_out, ncols, stream);
 }
 
@@ -3698,8 +3726,16 @@ bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void*
 
 void native_q8_0_mmvq(const void* weights, const void* x_q8_1, float* y,
                        int n_in, int n_out, int ncols, void* stream) {
-    if (q8_packed_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) return;   // STRATA_Q8_PACKED=1 tensors
+    if (q8_packed_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) return;   // STRATA_Q8_PACKED / STRATA_Q8_GFX906=1 tensors
     if (ncols >= 8 && rdna_q80_wmma_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+#if defined(STRATA_HIP_GFX906)
+    if (kq906::enabled()) {
+        validate_shape(n_in, ncols, 32);
+        if (n_out <= 0) throw std::invalid_argument("native MMVQ requires n_out > 0");
+        validate_pointer(weights); validate_pointer(x_q8_1); validate_pointer(y); validate_stream(stream);
+        if (kq906::launch<8>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+    }
+#endif
     small_mmvq<Q80Block, 8>(weights, x_q8_1, y, n_in, n_out, ncols, stream);
 }
 
@@ -3722,6 +3758,14 @@ void native_q8_0_f32(const void* weights, const float* x, void* scratch_q8_1,
 
 void native_iq4_nl_mmvq(const void* weights, const void* x_q8_1, float* y,
                        int n_in, int n_out, int ncols, void* stream) {
+#if defined(STRATA_HIP_GFX906)
+    if (kq906::enabled()) {
+        validate_shape(n_in, ncols, 32);
+        if (n_out <= 0) throw std::invalid_argument("native MMVQ requires n_out > 0");
+        validate_pointer(weights); validate_pointer(x_q8_1); validate_pointer(y); validate_stream(stream);
+        if (kq906::launch<20>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+    }
+#endif
     small_mmvq<IQ4NLBlock, 4>(weights, x_q8_1, y, n_in, n_out, ncols, stream);
 }
 

@@ -290,6 +290,20 @@ __device__ __forceinline__ void i8_pack(const uint32_t (&r)[I8NR<T>], int ib, ui
 
 // 8 nibbles through a 16-entry int8 table (4 words): the low nibbles' values in lo, the high ones' in hi
 __device__ __forceinline__ void i8_table16(uint32_t q4, const uint32_t (&t)[4], uint32_t& lo, uint32_t& hi) {
+#if defined(__HIPCC__) && defined(STRATA_HIP_GFX906)
+    // Layer-1 portable MI50 6-op v_perm_b32 LUT decode (gfx906_kit/gfx906_primitives.h, bit-identical).
+    gfx906::table16_perm_pair(q4, t, lo, hi);
+#elif defined(__HIPCC__)
+    // Direct 3-op v_perm_b32 per 4-nibble output word (6 ops vs 8 __byte_perm ops, bit-identical).
+    const uint32_t q_lo = q4 & 0x0F0F0F0Fu, q_hi = (q4 >> 4) & 0x0F0F0F0Fu;
+    const uint32_t p_lo = q_lo & 0x07070707u, p_hi = q_hi & 0x07070707u;
+    const uint32_t a_lo = __builtin_amdgcn_perm(t[1], t[0], p_lo);
+    const uint32_t b_lo = __builtin_amdgcn_perm(t[3], t[2], p_lo);
+    lo = __builtin_amdgcn_perm(b_lo, a_lo, ((q_lo >> 1) & 0x04040404u) | 0x03020100u);
+    const uint32_t a_hi = __builtin_amdgcn_perm(t[1], t[0], p_hi);
+    const uint32_t b_hi = __builtin_amdgcn_perm(t[3], t[2], p_hi);
+    hi = __builtin_amdgcn_perm(b_hi, a_hi, ((q_hi >> 1) & 0x04040404u) | 0x03020100u);
+#else
     uint32_t tmp[2];
     const uint32_t sel = 0x32103210u | ((q4 & 0x88888888u) >> 1);
 #pragma unroll
@@ -300,6 +314,7 @@ __device__ __forceinline__ void i8_table16(uint32_t q4, const uint32_t (&t)[4], 
     }
     lo = __byte_perm(tmp[0], tmp[1], 0x6420);
     hi = __byte_perm(tmp[0], tmp[1], 0x7531);
+#endif
 }
 
 // 8 grid bytes with a sign pattern applied: t = {byte mask of the 4 low values, byte mask of the 4 high values} (the +1 of a negated byte is its mask's low bit); per byte

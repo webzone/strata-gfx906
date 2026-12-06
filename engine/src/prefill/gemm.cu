@@ -80,6 +80,9 @@
 
 #if defined(__HIPCC__)
 #include <hip/hip_fp16.h>
+#if defined(STRATA_HIP_GFX906)
+#include "gfx906_kit/gfx906_gemm_epilogue.cuh"
+#endif
 #endif
 
 namespace strata::prefill {
@@ -88,6 +91,7 @@ namespace {
 // STRATA_F16_RANGE (gemm_set_f16_range): the largest |value| and the count beyond 65504 / non-finite, for the BF16
 // weights converted to FP16 (slot 0, bf16_to_f16_rows) and the FP16 GEMM outputs widened (slot 1, widen_rows_f16 -
 // an output rocBLAS wrote as FP16 is Inf there, not saturated).  As the activation counter in kernels.cu.
+bool g_f16_range_host_on = false;
 __device__ int g_f16_range_on_g = 0;
 __device__ unsigned g_f16_range_max_g[2] = {0, 0};
 __device__ unsigned long long g_f16_range_over_g[2] = {0, 0};
@@ -129,6 +133,7 @@ __global__ void bf16_to_f16_rows(const uint16_t* __restrict__ s, __half* __restr
 
 void gemm_set_f16_range(bool on) {
 #if defined(__HIPCC__)
+    g_f16_range_host_on = on;
     const int v = on ? 1 : 0;
     if (cudaMemcpyToSymbol(g_f16_range_on_g, &v, sizeof v) != cudaSuccess) {
         std::fprintf(stderr, "prefill gemm: setting the FP16 range check failed: %s\n", cudaGetErrorString(cudaGetLastError()));
@@ -735,7 +740,7 @@ const uint16_t* Gemm::unpad_x(const uint16_t* X, int64_t T, int64_t K, int64_t l
 }
 
 bool gemm_dequant_side() {
-#if defined(__HIPCC__)
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
     return false;
 #else
     static const bool on = [] { const char* v = std::getenv("STRATA_DEQUANT_SIDE"); return v && v[0] == '1'; }();
@@ -1138,6 +1143,91 @@ bool Gemm::rdna2_sgemm(const uint16_t* X, const uint16_t* W, float* Y, int64_t T
     }
     return true;
 }
+#if defined(STRATA_HIP_GFX906)
+// ---- Layer-2 Strata orchestration for MI50 (gfx906), opt-in STRATA_HGEMM_GFX906=1|2|3 -------------------------
+// Layer-1 portable GPU kernels (widen_rows_f16_inplace_kernel, reduce_widen_f16_kernel, bf16_to_f16_sat_kernel)
+// live in include/gfx906_kit/gfx906_gemm_epilogue.cuh.
+namespace {
+__device__ unsigned long long g_hgemm_nonfinite_gfx906 = 0;
+
+unsigned long long* hgemm_gfx906_nf_ptr(int chk) {
+    if (!chk) return nullptr;
+    static unsigned long long* cache[64] = {};
+    int dev = 0;
+    if (hipGetDevice(&dev) != hipSuccess || dev < 0 || dev >= 64) {
+        (void) hipGetLastError();
+        return nullptr;
+    }
+    if (cache[dev] == nullptr) {
+        void* p = nullptr;
+        if (hipGetSymbolAddress(&p, HIP_SYMBOL(g_hgemm_nonfinite_gfx906)) == hipSuccess)
+            cache[dev] = static_cast<unsigned long long*>(p);
+        else (void) hipGetLastError();
+    }
+    return cache[dev];
+}
+
+int hgemm_gfx906_mode() {
+    static const int env = [] {
+        const char* v = std::getenv("STRATA_HGEMM_GFX906");
+        return v ? std::atoi(v) : 0;
+    }();
+    return env > 0 ? env : 0;
+}
+
+int hgemm_gfx906_check() {
+    static const int chk = [] {
+        const char* v = std::getenv("STRATA_HGEMM_CHECK");
+        const int on = v && std::atoi(v) != 0 ? 1 : 0;
+        if (on) {
+            std::atexit([] {
+                unsigned long long nf = 0;
+                if (cudaMemcpyFromSymbol(&nf, g_hgemm_nonfinite_gfx906, sizeof nf) == cudaSuccess)
+                    std::fprintf(stderr, "prefill hgemm gfx906: total non-finite FP16 outputs = %llu\n", nf);
+            });
+        }
+        return on;
+    }();
+    return chk;
+}
+
+int hgemm_gfx906_moe_splitk(int mode, int64_t T, int64_t N, int64_t K) {
+    if (mode < 3) return 0;
+    if ((N == 1280 && K == 2560) || (N == 1024 && K == 2048)) {
+        if (T < 48) return 0;
+        if (T < 256) return 8;
+        if (T < 768) return 4;
+        return 2;
+    }
+    if ((N == 2560 && K == 640) || (N == 2048 && K == 512)) {
+        if (T < 48) return 0;
+        if (T < 224) return 4;
+        if (T < 448) return 2;
+        return 1;
+    }
+    return 0;
+}
+
+bool grow_u16_gfx906(uint16_t*& p, int64_t& have_u16, int64_t want_u16, cudaStream_t st) {
+    if (have_u16 >= want_u16) return true;
+    if (p) {
+        (void) hipStreamSynchronize((hipStream_t) st);
+        cudaFree(p);
+        p = nullptr;
+        have_u16 = 0;
+    }
+    if (cudaMalloc((void**) &p, (size_t) want_u16 * 2) != cudaSuccess) {
+        (void) cudaGetLastError();
+        p = nullptr;
+        return false;
+    }
+    have_u16 = want_u16;
+    return true;
+}
+
+constexpr int64_t kGfx906SliceU16 = 32ll << 20;   // 64 MiB of FP16 activations per slice
+}  // namespace
+#endif
 #endif
 
 bool Gemm::bf16_converts_x() const {
@@ -1179,6 +1269,41 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
         }
         return;
     }
+#if defined(STRATA_HIP_GFX906)
+    if (const int hm = (beta == 0.0f && ldx == 0 && K > 0) ? hgemm_gfx906_mode() : 0; hm > 0) {
+        int64_t w_rows = N;
+        int64_t x_rows = std::max<int64_t>(1, std::min<int64_t>(T, kGfx906SliceU16 / K));
+        bool fit = false;
+        for (;;) {
+            if (grow_u16_gfx906(tc_w_, tc_w_elems_, w_rows * K, (cudaStream_t) stream_) &&
+                grow_u16_gfx906(tc_x_, tc_x_elems_, x_rows * K, (cudaStream_t) stream_)) {
+                fit = true;
+                break;
+            }
+            if (w_rows <= 64 && x_rows <= 64) break;
+            w_rows = std::max<int64_t>(std::min<int64_t>(w_rows, 64), w_rows / 2);
+            x_rows = std::max<int64_t>(std::min<int64_t>(x_rows, 64), x_rows / 2);
+        }
+        if (fit) {
+            for (int64_t n0 = 0; n0 < N; n0 += w_rows) {
+                const int64_t nn = std::min<int64_t>(w_rows, N - n0);
+                const unsigned wb = (unsigned) std::min<int64_t>(1024, (nn * K + 255) / 256);
+                bf16_to_f16_rows<<<wb, 256, 0, (cudaStream_t) stream_>>>(W + n0 * K, (__half*) tc_w_, nn * K);
+                for (int64_t t0 = 0; t0 < T; t0 += x_rows) {
+                    const int64_t n = std::min<int64_t>(x_rows, T - t0);
+                    if (x_f16) {
+                        f16_impl(X + t0 * K, tc_w_, Y + t0 * ldy + n0, n, nn, K, ldy, 0.0f, true);
+                    } else {
+                        const unsigned xb = (unsigned) std::min<int64_t>(1024, (n * K + 255) / 256);
+                        bf16_to_f16_rows<<<xb, 256, 0, (cudaStream_t) stream_>>>(X + t0 * K, (__half*) tc_x_, n * K);
+                        f16_impl(tc_x_, tc_w_, Y + t0 * ldy + n0, n, nn, K, ldy, 0.0f, true);
+                    }
+                }
+            }
+            return;
+        }
+    }
+#endif
 #endif
     const float alpha = 1.0f;
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
@@ -1302,6 +1427,12 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
 
 void Gemm::f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy,
                float beta) {
+    f16_impl(X, W, Y, T, N, K, ldy, beta, false);
+}
+
+void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy,
+                    float beta, bool from_native) {
+    (void) from_native;
     if (T <= 0 || N <= 0) return;
     if (ldy <= 0) ldy = N;
 #ifdef STRATA_USE_HIP
@@ -1317,6 +1448,66 @@ void Gemm::f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_
 #endif
 #if defined(__HIPCC__)
     if (f16_io_ && beta == 0.0f) { f16_inplace(X, W, Y, T, N, K, ldy); return; }
+#if defined(STRATA_HIP_GFX906)
+    if (const int hm = (beta == 0.0f && !f16_io_) ? hgemm_gfx906_mode() : 0;
+        hm > 0 && gfx906::can_widen_rows_f16_inplace(N, ldy, Y)) {
+        const float fone = 1.0f, fzero = 0.0f;
+        const int chk = hgemm_gfx906_check();
+        unsigned long long* nf_ptr = hgemm_gfx906_nf_ptr(chk);
+        if (!from_native && hm >= 3) {
+            if (int S = hgemm_gfx906_moe_splitk(hm, T, N, K); S > 1) {
+                const bool ws_ok = workspace_ != nullptr && (((uintptr_t) workspace_ & 15u) == 0);
+                while (S > 1 && (!ws_ok || (K % S) != 0 || (size_t) S * (size_t) N * (size_t) T * 2 > ws_bytes_)) S >>= 1;
+                if (S > 1) {
+                    static bool said_sk = false;
+                    if (!said_sk) {
+                        said_sk = true;
+                        std::fprintf(stderr, "prefill gemm: MI50 (gfx906) Split-K FP16 MoE active (STRATA_HGEMM_GFX906=%d)\n", hm);
+                    }
+                    const int64_t ks = K / S;
+                    const int64_t stride_h = N * T;
+                    ck(cublasGemmStridedBatchedEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) ks,
+                                                  &fone, W, CUDA_R_16F, (int) K, (long long) ks,
+                                                  X, CUDA_R_16F, (int) K, (long long) ks, &fzero,
+                                                  workspace_, CUDA_R_16F, (int) N, (long long) stride_h, S,
+                                                  CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT),
+                       "hipblasGemmStridedBatchedEx (STRATA_HGEMM_GFX906)");
+                    STRATA_ABSORB_HIPBLAS_STICKY("hipblasGemmStridedBatchedEx (STRATA_HGEMM_GFX906)");
+                    if (S == 8)
+                        gfx906::launch_reduce_widen_f16<8>(reinterpret_cast<const __half*>(workspace_), Y, T, N, ldy,
+                                                           stride_h, (hipStream_t) stream_, chk, nf_ptr);
+                    else if (S == 4)
+                        gfx906::launch_reduce_widen_f16<4>(reinterpret_cast<const __half*>(workspace_), Y, T, N, ldy,
+                                                           stride_h, (hipStream_t) stream_, chk, nf_ptr);
+                    else
+                        gfx906::launch_reduce_widen_f16<2>(reinterpret_cast<const __half*>(workspace_), Y, T, N, ldy,
+                                                           stride_h, (hipStream_t) stream_, chk, nf_ptr);
+                    return;
+                }
+            }
+        }
+        static bool said_h = false;
+        if (!said_h) {
+            said_h = true;
+            std::fprintf(stderr, "prefill gemm: MI50 (gfx906) FP16-out GEMM + vectorized widen active (STRATA_HGEMM_GFX906=%d)\n", hm);
+        }
+        if (hm == 2) {
+            const __half ha1 = __float2half(1.0f), hb0 = __float2half(0.0f);
+            ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &ha1, W,
+                            CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &hb0, Y, CUDA_R_16F, (int) (2 * ldy),
+                            CUBLAS_COMPUTE_16F, CUBLAS_GEMM_DEFAULT),
+               "hipblasGemmEx f16-compute (STRATA_HGEMM_GFX906=2)");
+        } else {
+            ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &fone, W,
+                            CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &fzero, Y, CUDA_R_16F, (int) (2 * ldy),
+                            CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT),
+               "hipblasGemmEx f16-out (STRATA_HGEMM_GFX906)");
+        }
+        STRATA_ABSORB_HIPBLAS_STICKY("hipblasGemmEx (STRATA_HGEMM_GFX906)");
+        gfx906::launch_widen_rows_f16_inplace(Y, T, N, ldy, (hipStream_t) stream_, chk, nf_ptr);
+        return;
+    }
+#endif
 #endif
     const float alpha = 1.0f;
 #if defined(__HIPCC__) && defined(STRATA_HIPBLASLT_AVAILABLE)
@@ -1471,6 +1662,13 @@ void Gemm::f16_inplace(const uint16_t* X, const uint16_t* W, float* Y, int64_t T
            "cublasGemmEx f16 out");
     }
     static const bool dbg_nan = std::getenv("STRATA_DBG_NAN") != nullptr;
+#if defined(STRATA_HIP_GFX906)
+    if (!dbg_nan && !g_f16_range_host_on && hgemm_gfx906_mode() > 0 &&
+        gfx906::can_widen_rows_f16_inplace(N, ldy, Y)) {
+        const int chk = hgemm_gfx906_check();
+        gfx906::launch_widen_rows_f16_inplace(Y, T, N, ldy, (hipStream_t) stream_, chk, hgemm_gfx906_nf_ptr(chk));
+    } else
+#endif
     widen_rows_f16<<<(unsigned) T, 256, 0, (cudaStream_t) stream_>>>(Y, N, ldy, dbg_nan ? 1 : 0);
     if (dbg_nan) {   // debug only: a sync per GEMM
         unsigned long long bad = 0, zero_count = 0;
@@ -1638,7 +1836,7 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
             }
         }
         if (cw != nullptr) {
-            f16(X, cw, Y, T, N, K, ldy, beta);
+            f16_impl(X, cw, Y, T, N, K, ldy, beta, true);
             return;
         }
     }
@@ -1651,7 +1849,7 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
         for (int64_t r0 = 0; r0 < N; r0 += rows) {
             const int64_t n = (N - r0 < rows) ? N - r0 : rows;
             strata::kernels::dequant_f16(ggml_type, W_blocks, r0, n, K, scratch_, stream_);
-            f16(X, scratch_, Y + r0, T, n, K, ldy, beta);
+            f16_impl(X, scratch_, Y + r0, T, n, K, ldy, beta, true);
         }
         // the side stream's next dequant into scratch_ waits for these slices' reads and writes of it
         if (side_scratch_) (void) cudaEventRecord((cudaEvent_t) side_free_[0], (cudaStream_t) stream_);
@@ -1668,13 +1866,13 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
         strata::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, s, side_stream_);
         (void) cudaEventRecord((cudaEvent_t) side_ready_[side_cur_], (cudaStream_t) side_stream_);
         (void) cudaStreamWaitEvent((cudaStream_t) stream_, (cudaEvent_t) side_ready_[side_cur_], 0);
-        f16(X, s, Y, T, N, K, ldy, beta);
+        f16_impl(X, s, Y, T, N, K, ldy, beta, true);
         (void) cudaEventRecord((cudaEvent_t) side_free_[side_cur_], (cudaStream_t) stream_);
         side_cur_ ^= 1;
         return;
     }
     strata::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, scratch_, stream_);
-    f16(X, scratch_, Y, T, N, K, ldy, beta);
+    f16_impl(X, scratch_, Y, T, N, K, ldy, beta, true);
 }
 
 }  // namespace strata::prefill

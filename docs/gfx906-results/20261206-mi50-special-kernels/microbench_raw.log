@@ -1,0 +1,1244 @@
+=== 1. Q8_0 DENSE GEMV (q8_gemv_bench) ===
+--- baseline ---
+q8_gemv_bench: AMD Instinct MI60 / MI50
+
+GDN qkv 2560->10240: 27.85 MB, 16 copies
+  1 col :     60.4 us    461.3 GB/s
+  2 cols:     64.3 us    432.9 GB/s
+  4 cols:    129.5 us    215.1 GB/s
+  6 cols:    135.9 us    204.9 GB/s
+
+GDN gate 2560->6144: 16.71 MB, 16 copies
+  1 col :     37.4 us    447.4 GB/s
+  2 cols:     43.6 us    383.1 GB/s
+  4 cols:     91.4 us    182.9 GB/s
+  6 cols:     98.8 us    169.2 GB/s
+
+GDN/QSA out 6144->2560: 16.71 MB, 16 copies
+  1 col :     34.2 us    489.3 GB/s
+  2 cols:     39.1 us    427.2 GB/s
+  4 cols:     74.2 us    225.1 GB/s
+  6 cols:     95.3 us    175.3 GB/s
+
+QSA q 2560->12288: 33.42 MB, 16 copies
+  1 col :     64.0 us    522.1 GB/s
+  2 cols:     67.0 us    499.0 GB/s
+  4 cols:    141.0 us    237.0 GB/s
+  6 cols:    153.4 us    217.9 GB/s
+
+QSA k/v 2560->512: 1.39 MB, 16 copies
+  1 col :      7.2 us    193.6 GB/s
+  2 cols:     11.1 us    125.5 GB/s
+  4 cols:     15.9 us     87.7 GB/s
+  6 cols:     15.1 us     92.3 GB/s
+
+HC down 10240->320: 3.48 MB, 16 copies
+  1 col :     14.4 us    242.2 GB/s
+  2 cols:     16.8 us    206.6 GB/s
+  4 cols:     41.2 us     84.6 GB/s
+  6 cols:     51.7 us     67.4 GB/s
+
+HC up 320->10240: 3.48 MB, 16 copies
+  1 col :     13.5 us    258.1 GB/s
+  2 cols:     15.7 us    221.7 GB/s
+  4 cols:     38.1 us     91.3 GB/s
+  6 cols:     42.5 us     81.9 GB/s
+
+shared gate/up 2560->640: 1.74 MB, 16 copies
+  1 col :      6.9 us    253.2 GB/s
+  2 cols:      7.2 us    240.2 GB/s
+  4 cols:     13.0 us    134.2 GB/s
+  6 cols:     15.5 us    112.2 GB/s
+
+shared down 640->2560: 1.74 MB, 16 copies
+  1 col :      7.5 us    232.1 GB/s
+  2 cols:      8.8 us    197.8 GB/s
+  4 cols:     16.7 us    104.0 GB/s
+  6 cols:     21.7 us     80.1 GB/s
+
+head 2560->248320: 675.43 MB, 1 copies
+  1 col :    974.0 us    693.5 GB/s
+  2 cols:   1178.7 us    573.0 GB/s
+  4 cols:   1955.5 us    345.4 GB/s
+  6 cols:   2573.7 us    262.4 GB/s
+--- STRATA_Q8_GFX906=1 ---
+strata q8 packed-lds: Q8_0 decode GEMVs on the LDS-staged packed kernel (STRATA_Q8_GFX906 / STRATA_Q8_SM60=1)
+q8_gemv_bench: AMD Instinct MI60 / MI50
+
+GDN qkv 2560->10240: 27.85 MB, 16 copies
+  1 col :     56.8 us    490.7 GB/s
+  2 cols:     60.2 us    462.7 GB/s
+  4 cols:    128.5 us    216.8 GB/s
+  6 cols:    135.3 us    205.8 GB/s
+
+GDN gate 2560->6144: 16.71 MB, 16 copies
+  1 col :     38.6 us    432.5 GB/s
+  2 cols:     44.9 us    371.9 GB/s
+  4 cols:     91.8 us    182.1 GB/s
+  6 cols:    100.7 us    166.0 GB/s
+
+GDN/QSA out 6144->2560: 16.71 MB, 16 copies
+  1 col :     34.1 us    489.8 GB/s
+  2 cols:     44.7 us    374.2 GB/s
+  4 cols:     73.1 us    228.6 GB/s
+  6 cols:     94.5 us    176.8 GB/s
+
+QSA q 2560->12288: 33.42 MB, 16 copies
+  1 col :     62.2 us    537.5 GB/s
+  2 cols:     67.2 us    497.6 GB/s
+  4 cols:    140.7 us    237.6 GB/s
+  6 cols:    153.2 us    218.1 GB/s
+
+QSA k/v 2560->512: 1.39 MB, 16 copies
+  1 col :      6.7 us    209.2 GB/s
+  2 cols:      7.0 us    200.2 GB/s
+  4 cols:     12.6 us    110.9 GB/s
+  6 cols:     15.1 us     92.4 GB/s
+
+HC down 10240->320: 3.48 MB, 16 copies
+  1 col :     14.3 us    242.8 GB/s
+  2 cols:     16.9 us    206.3 GB/s
+  4 cols:     40.8 us     85.4 GB/s
+  6 cols:     51.4 us     67.7 GB/s
+
+HC up 320->10240: 3.48 MB, 16 copies
+  1 col :     13.5 us    258.6 GB/s
+  2 cols:     15.8 us    220.2 GB/s
+  4 cols:     35.2 us     98.8 GB/s
+  6 cols:     42.5 us     81.9 GB/s
+
+shared gate/up 2560->640: 1.74 MB, 16 copies
+  1 col :      6.9 us    252.2 GB/s
+  2 cols:      7.2 us    241.2 GB/s
+  4 cols:     13.1 us    133.2 GB/s
+  6 cols:     15.5 us    112.2 GB/s
+
+shared down 640->2560: 1.74 MB, 16 copies
+  1 col :      7.5 us    232.3 GB/s
+  2 cols:      8.8 us    197.7 GB/s
+  4 cols:     16.8 us    103.9 GB/s
+  6 cols:     22.1 us     78.7 GB/s
+
+head 2560->248320: 675.43 MB, 1 copies
+  1 col :    973.7 us    693.7 GB/s
+  2 cols:   1181.9 us    571.5 GB/s
+  4 cols:   1960.0 us    344.6 GB/s
+  6 cols:   2577.0 us    262.1 GB/s
+--- STRATA_Q8_GFX906=1 STRATA_Q8_INPLACE=1 ---
+strata q8 packed-lds: Q8_0 decode GEMVs on the LDS-staged packed kernel (STRATA_Q8_GFX906 / STRATA_Q8_SM60=1)
+q8_gemv_bench: AMD Instinct MI60 / MI50
+
+GDN qkv 2560->10240: 27.85 MB, 16 copies
+  1 col :     56.1 us    496.2 GB/s
+  2 cols:     63.0 us    441.9 GB/s
+  4 cols:    128.7 us    216.4 GB/s
+  6 cols:    135.3 us    205.8 GB/s
+
+GDN gate 2560->6144: 16.71 MB, 16 copies
+  1 col :     33.0 us    506.9 GB/s
+  2 cols:     41.9 us    399.0 GB/s
+  4 cols:     91.6 us    182.5 GB/s
+  6 cols:    100.6 us    166.2 GB/s
+
+GDN/QSA out 6144->2560: 16.71 MB, 16 copies
+  1 col :     34.1 us    490.8 GB/s
+  2 cols:     42.5 us    392.9 GB/s
+  4 cols:     74.9 us    223.0 GB/s
+  6 cols:     96.6 us    173.0 GB/s
+
+QSA q 2560->12288: 33.42 MB, 16 copies
+  1 col :     65.6 us    509.9 GB/s
+  2 cols:     65.8 us    507.6 GB/s
+  4 cols:    142.0 us    235.3 GB/s
+  6 cols:    153.3 us    218.0 GB/s
+
+QSA k/v 2560->512: 1.39 MB, 16 copies
+  1 col :      6.6 us    211.6 GB/s
+  2 cols:      7.0 us    199.6 GB/s
+  4 cols:     12.6 us    110.5 GB/s
+  6 cols:     15.1 us     92.3 GB/s
+
+HC down 10240->320: 3.48 MB, 16 copies
+  1 col :     14.3 us    243.3 GB/s
+  2 cols:     16.9 us    206.3 GB/s
+  4 cols:     40.8 us     85.4 GB/s
+  6 cols:     51.5 us     67.7 GB/s
+
+HC up 320->10240: 3.48 MB, 16 copies
+  1 col :     13.5 us    258.6 GB/s
+  2 cols:     15.6 us    222.5 GB/s
+  4 cols:     50.0 us     69.7 GB/s
+  6 cols:     41.2 us     84.5 GB/s
+
+shared gate/up 2560->640: 1.74 MB, 16 copies
+  1 col :      7.0 us    250.1 GB/s
+  2 cols:      7.2 us    242.3 GB/s
+  4 cols:     13.0 us    134.0 GB/s
+  6 cols:     15.5 us    112.4 GB/s
+
+shared down 640->2560: 1.74 MB, 16 copies
+  1 col :      7.5 us    232.5 GB/s
+  2 cols:      8.8 us    197.7 GB/s
+  4 cols:     16.8 us    103.4 GB/s
+  6 cols:     21.8 us     80.0 GB/s
+
+head 2560->248320: 675.43 MB, 1 copies
+  1 col :    973.9 us    693.6 GB/s
+  2 cols:   1174.7 us    575.0 GB/s
+  4 cols:   1953.6 us    345.7 GB/s
+  6 cols:   2568.8 us    262.9 GB/s
+--- STRATA_KQ_DENSE_GFX906=1 ---
+strata kq906: MI50 gfx906 LDS-staged sdot4 dense MMVQ active (STRATA_KQ_DENSE_GFX906=1; Q8_0/Q4_0/IQ4_NL/Q4_K/Q5_K/Q6_K/IQ4_XS)
+q8_gemv_bench: AMD Instinct MI60 / MI50
+
+GDN qkv 2560->10240: 27.85 MB, 16 copies
+  1 col :     71.4 us    389.9 GB/s
+  2 cols:     71.9 us    387.4 GB/s
+  4 cols:     51.0 us    546.0 GB/s
+  6 cols:     61.0 us    456.8 GB/s
+
+GDN gate 2560->6144: 16.71 MB, 16 copies
+  1 col :     47.2 us    353.8 GB/s
+  2 cols:     47.6 us    351.2 GB/s
+  4 cols:     33.8 us    494.5 GB/s
+  6 cols:     37.5 us    446.2 GB/s
+
+GDN/QSA out 6144->2560: 16.71 MB, 16 copies
+  1 col :     43.1 us    387.5 GB/s
+  2 cols:     44.3 us    377.0 GB/s
+  4 cols:     40.1 us    417.1 GB/s
+  6 cols:     64.9 us    257.5 GB/s
+
+QSA q 2560->12288: 33.42 MB, 16 copies
+  1 col :     86.1 us    388.0 GB/s
+  2 cols:     84.3 us    396.6 GB/s
+  4 cols:     60.7 us    550.4 GB/s
+  6 cols:     69.4 us    481.8 GB/s
+
+QSA k/v 2560->512: 1.39 MB, 16 copies
+  1 col :      9.6 us    145.0 GB/s
+  2 cols:     10.6 us    131.9 GB/s
+  4 cols:      9.8 us    142.1 GB/s
+  6 cols:     11.6 us    120.6 GB/s
+
+HC down 10240->320: 3.48 MB, 16 copies
+  1 col :     27.1 us    128.7 GB/s
+  2 cols:     33.5 us    103.9 GB/s
+  4 cols:     61.0 us     57.1 GB/s
+  6 cols:     69.2 us     50.3 GB/s
+
+HC up 320->10240: 3.48 MB, 16 copies
+  1 col :     14.9 us    233.3 GB/s
+  2 cols:     15.2 us    228.8 GB/s
+  4 cols:     12.2 us    284.4 GB/s
+  6 cols:     14.0 us    249.4 GB/s
+
+shared gate/up 2560->640: 1.74 MB, 16 copies
+  1 col :     10.0 us    174.9 GB/s
+  2 cols:     10.9 us    160.1 GB/s
+  4 cols:     10.0 us    173.3 GB/s
+  6 cols:     11.8 us    148.1 GB/s
+
+shared down 640->2560: 1.74 MB, 16 copies
+  1 col :      9.2 us    188.2 GB/s
+  2 cols:      9.2 us    188.7 GB/s
+  4 cols:      8.7 us    200.0 GB/s
+  6 cols:      9.5 us    182.7 GB/s
+
+head 2560->248320: 675.43 MB, 1 copies
+  1 col :   1350.3 us    500.2 GB/s
+  2 cols:   1346.6 us    501.6 GB/s
+  4 cols:   1094.5 us    617.1 GB/s
+  6 cols:   1353.2 us    499.1 GB/s
+=== 2. FUSED GR Q8_0 (fused_gr_bench 50 1 8) ===
+--- baseline ---
+T 1 apply 0 inject 0 | old   51.0 us  fast   46.9 us | bitwise equal | hash ee911f5db96566a0
+T 1 apply 0 inject 1 | old   51.0 us  fast   46.9 us | bitwise equal | hash 89e97ce7c73a0091
+T 1 apply 1 inject 0 | old   59.6 us  fast   51.2 us | bitwise equal | hash 8e0e386e716b100f
+T 1 apply 1 inject 1 | old   59.8 us  fast   51.2 us | bitwise equal | hash e1dc5ac874d2154b
+T 2 apply 0 inject 0 | old   61.2 us  fast   56.3 us | bitwise equal | hash aea4bb602c73f991
+T 2 apply 0 inject 1 | old   61.3 us  fast   56.6 us | bitwise equal | hash 1bab67277ee51cc7
+T 2 apply 1 inject 0 | old   69.7 us  fast   60.2 us | bitwise equal | hash aae6c98283602fe9
+T 2 apply 1 inject 1 | old   69.9 us  fast   60.5 us | bitwise equal | hash 8fa0642a2848214b
+T 3 apply 0 inject 0 | old   70.4 us  fast   66.0 us | bitwise equal | hash bd131c3f97de4b71
+T 3 apply 0 inject 1 | old   71.7 us  fast   67.5 us | bitwise equal | hash 5f0e4cc47c8f3c9f
+T 3 apply 1 inject 0 | old   79.1 us  fast   70.2 us | bitwise equal | hash 88d04a2eb5e613fd
+T 3 apply 1 inject 1 | old   80.4 us  fast   71.7 us | bitwise equal | hash 92fbabf349ba9730
+T 4 apply 0 inject 0 | old   98.5 us  fast   76.0 us | bitwise equal | hash 5323c3b5608df65f
+T 4 apply 0 inject 1 | old  100.9 us  fast   78.4 us | bitwise equal | hash c48efac0bc12ec26
+T 4 apply 1 inject 0 | old  107.4 us  fast   80.0 us | bitwise equal | hash ee51bba89733386e
+T 4 apply 1 inject 1 | old  110.2 us  fast   82.5 us | bitwise equal | hash 1f6090c7af78f88e
+T 5 apply 0 inject 0 | old  112.4 us  fast   87.6 us | bitwise equal | hash e24ca62ee7d47f0e
+T 5 apply 0 inject 1 | old  117.5 us  fast   92.5 us | bitwise equal | hash 7d937f2600f00d74
+T 5 apply 1 inject 0 | old  121.1 us  fast   91.7 us | bitwise equal | hash fd83d9c0826e172c
+T 5 apply 1 inject 1 | old  126.3 us  fast   96.8 us | bitwise equal | hash 2f7185dfa1583b9b
+T 6 apply 0 inject 0 | old  133.7 us  fast   98.4 us | bitwise equal | hash c3ec36912365b570
+T 6 apply 0 inject 1 | old  139.3 us  fast  103.2 us | bitwise equal | hash 86b94f9ca4c3cb84
+T 6 apply 1 inject 0 | old  145.3 us  fast  102.4 us | bitwise equal | hash e36b15f8a1d5046d
+T 6 apply 1 inject 1 | old  150.9 us  fast  107.5 us | bitwise equal | hash 608cf8946e9bf6f4
+T 7 apply 0 inject 0 | old  145.5 us  fast  123.8 us | bitwise equal | hash 326ca7a598ecdbdb
+T 7 apply 0 inject 1 | old  153.4 us  fast  130.9 us | bitwise equal | hash 8ea2bd909dcdabcf
+T 7 apply 1 inject 0 | old  155.8 us  fast  128.2 us | bitwise equal | hash 1bd6750f24301ba9
+T 7 apply 1 inject 1 | old  163.0 us  fast  134.9 us | bitwise equal | hash 0f720419ab3a3628
+T 8 apply 0 inject 0 | old  156.7 us  fast  133.0 us | bitwise equal | hash e40cd9f182db1b09
+T 8 apply 0 inject 1 | old  166.7 us  fast  143.3 us | bitwise equal | hash bde1100060d4ae95
+T 8 apply 1 inject 0 | old  167.0 us  fast  137.6 us | bitwise equal | hash 76f6ab735aa37064
+T 8 apply 1 inject 1 | old  176.8 us  fast  147.3 us | bitwise equal | hash a1975912328e0d67
+Q8 vs bf16 T 1 apply 0 | rel rms lo 0.0000 mixed 0.0010 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0053 | hash 528ba4269ea578fd
+Q8 vs bf16 T 1 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 6.26e-07 | q8_1 image vs mixed rel rms 0.0054 | hash 19605a463e5ad2fb
+Q8 vs bf16 T 2 apply 0 | rel rms lo 0.0000 mixed 0.0010 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 80527c301d5d2741
+Q8 vs bf16 T 2 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 6.26e-07 | q8_1 image vs mixed rel rms 0.0054 | hash 0d248cd4125759dd
+Q8 vs bf16 T 3 apply 0 | rel rms lo 0.0000 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 7bb5abbb604927cb
+Q8 vs bf16 T 3 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 6.26e-07 | q8_1 image vs mixed rel rms 0.0055 | hash c2d9ff8010e03ea5
+Q8 vs bf16 T 4 apply 0 | rel rms lo 0.0000 mixed 0.0010 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash af40f442516b9668
+Q8 vs bf16 T 4 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 4ae65234a3e98bc9
+Q8 vs bf16 T 5 apply 0 | rel rms lo 0.0000 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 9f6aa9ea26f8a343
+Q8 vs bf16 T 5 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash d8873d9cf93615a8
+Q8 vs bf16 T 6 apply 0 | rel rms lo 0.0000 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash c697411feaea9233
+Q8 vs bf16 T 6 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 45232c333de4efbb
+Q8 vs bf16 T 7 apply 0 | rel rms lo 0.0000 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0055 | hash 2226adf03dd433d2
+Q8 vs bf16 T 7 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 0fca735eb48cddc6
+Q8 vs bf16 T 8 apply 0 | rel rms lo 0.0000 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0055 | hash 8c2cf9319b7e1e67
+Q8 vs bf16 T 8 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0056 | hash 1ee450179f3ea3c8
+fused_gr_bench: 0 differing
+--- STRATA_GR_Q8_GFX906=1 ---
+T 1 apply 0 inject 0 | old   51.0 us  fast   47.0 us | bitwise equal | hash ee911f5db96566a0
+T 1 apply 0 inject 1 | old   51.0 us  fast   46.9 us | bitwise equal | hash 89e97ce7c73a0091
+T 1 apply 1 inject 0 | old   59.7 us  fast   51.2 us | bitwise equal | hash 8e0e386e716b100f
+T 1 apply 1 inject 1 | old   59.7 us  fast   51.3 us | bitwise equal | hash e1dc5ac874d2154b
+T 2 apply 0 inject 0 | old   61.4 us  fast   56.3 us | bitwise equal | hash aea4bb602c73f991
+T 2 apply 0 inject 1 | old   61.2 us  fast   56.6 us | bitwise equal | hash 1bab67277ee51cc7
+T 2 apply 1 inject 0 | old   69.8 us  fast   60.3 us | bitwise equal | hash aae6c98283602fe9
+T 2 apply 1 inject 1 | old   69.9 us  fast   60.5 us | bitwise equal | hash 8fa0642a2848214b
+T 3 apply 0 inject 0 | old   70.4 us  fast   66.2 us | bitwise equal | hash bd131c3f97de4b71
+T 3 apply 0 inject 1 | old   71.7 us  fast   67.6 us | bitwise equal | hash 5f0e4cc47c8f3c9f
+T 3 apply 1 inject 0 | old   79.1 us  fast   70.2 us | bitwise equal | hash 88d04a2eb5e613fd
+T 3 apply 1 inject 1 | old   80.2 us  fast   71.6 us | bitwise equal | hash 92fbabf349ba9730
+T 4 apply 0 inject 0 | old   98.3 us  fast   76.1 us | bitwise equal | hash 5323c3b5608df65f
+T 4 apply 0 inject 1 | old  101.2 us  fast   78.3 us | bitwise equal | hash c48efac0bc12ec26
+T 4 apply 1 inject 0 | old  106.7 us  fast   79.9 us | bitwise equal | hash ee51bba89733386e
+T 4 apply 1 inject 1 | old  110.5 us  fast   82.6 us | bitwise equal | hash 1f6090c7af78f88e
+T 5 apply 0 inject 0 | old  112.4 us  fast   87.6 us | bitwise equal | hash e24ca62ee7d47f0e
+T 5 apply 0 inject 1 | old  117.4 us  fast   92.3 us | bitwise equal | hash 7d937f2600f00d74
+T 5 apply 1 inject 0 | old  121.2 us  fast   91.7 us | bitwise equal | hash fd83d9c0826e172c
+T 5 apply 1 inject 1 | old  125.9 us  fast   97.0 us | bitwise equal | hash 2f7185dfa1583b9b
+T 6 apply 0 inject 0 | old  133.5 us  fast   98.5 us | bitwise equal | hash c3ec36912365b570
+T 6 apply 0 inject 1 | old  139.0 us  fast  103.3 us | bitwise equal | hash 86b94f9ca4c3cb84
+T 6 apply 1 inject 0 | old  145.0 us  fast  102.7 us | bitwise equal | hash e36b15f8a1d5046d
+T 6 apply 1 inject 1 | old  150.8 us  fast  107.3 us | bitwise equal | hash 608cf8946e9bf6f4
+T 7 apply 0 inject 0 | old  145.7 us  fast  123.6 us | bitwise equal | hash 326ca7a598ecdbdb
+T 7 apply 0 inject 1 | old  153.3 us  fast  131.1 us | bitwise equal | hash 8ea2bd909dcdabcf
+T 7 apply 1 inject 0 | old  155.5 us  fast  128.2 us | bitwise equal | hash 1bd6750f24301ba9
+T 7 apply 1 inject 1 | old  162.8 us  fast  135.3 us | bitwise equal | hash 0f720419ab3a3628
+T 8 apply 0 inject 0 | old  156.6 us  fast  132.9 us | bitwise equal | hash e40cd9f182db1b09
+T 8 apply 0 inject 1 | old  166.9 us  fast  143.3 us | bitwise equal | hash bde1100060d4ae95
+T 8 apply 1 inject 0 | old  166.8 us  fast  137.6 us | bitwise equal | hash 76f6ab735aa37064
+T 8 apply 1 inject 1 | old  176.7 us  fast  147.5 us | bitwise equal | hash a1975912328e0d67
+Q8 vs bf16 T 1 apply 0 | rel rms lo 0.0000 mixed 0.0010 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0053 | hash 24ae8fb9fac03ecf
+Q8 vs bf16 T 1 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 6.26e-07 | q8_1 image vs mixed rel rms 0.0054 | hash 2123991ce0c461ca
+Q8 vs bf16 T 2 apply 0 | rel rms lo 0.0000 mixed 0.0010 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 88fd416215193c29
+Q8 vs bf16 T 2 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 6.26e-07 | q8_1 image vs mixed rel rms 0.0054 | hash 6f0e99a01cd59413
+Q8 vs bf16 T 3 apply 0 | rel rms lo 0.0000 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 8a0bfda8bdc3d566
+Q8 vs bf16 T 3 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 6.26e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 70e358496c0ed1b7
+Q8 vs bf16 T 4 apply 0 | rel rms lo 0.0000 mixed 0.0010 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 72c44590fec81fd6
+Q8 vs bf16 T 4 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 77128b41890a08a3
+Q8 vs bf16 T 5 apply 0 | rel rms lo 0.0000 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash a74321c5a049a281
+Q8 vs bf16 T 5 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash c96270099bb4a7ef
+Q8 vs bf16 T 6 apply 0 | rel rms lo 0.0000 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 34fcf79d5010f474
+Q8 vs bf16 T 6 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash da0d04388fa3c8c9
+Q8 vs bf16 T 7 apply 0 | rel rms lo 0.0000 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0055 | hash d6687c962b75b339
+Q8 vs bf16 T 7 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 833a57d89301dc34
+Q8 vs bf16 T 8 apply 0 | rel rms lo 0.0000 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0055 | hash a71e19441e39f44c
+Q8 vs bf16 T 8 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0056 | hash d8214cf42c11f249
+fused_gr_bench: 0 differing
+--- STRATA_GR_Q8_GFX906=5 ---
+T 1 apply 0 inject 0 | old   51.1 us  fast   46.8 us | bitwise equal | hash ee911f5db96566a0
+T 1 apply 0 inject 1 | old   51.1 us  fast   47.0 us | bitwise equal | hash 89e97ce7c73a0091
+T 1 apply 1 inject 0 | old   59.6 us  fast   51.1 us | bitwise equal | hash 8e0e386e716b100f
+T 1 apply 1 inject 1 | old   59.7 us  fast   51.1 us | bitwise equal | hash e1dc5ac874d2154b
+T 2 apply 0 inject 0 | old   61.3 us  fast   56.3 us | bitwise equal | hash aea4bb602c73f991
+T 2 apply 0 inject 1 | old   61.3 us  fast   56.5 us | bitwise equal | hash 1bab67277ee51cc7
+T 2 apply 1 inject 0 | old   69.8 us  fast   60.3 us | bitwise equal | hash aae6c98283602fe9
+T 2 apply 1 inject 1 | old   69.9 us  fast   60.5 us | bitwise equal | hash 8fa0642a2848214b
+T 3 apply 0 inject 0 | old   70.4 us  fast   66.0 us | bitwise equal | hash bd131c3f97de4b71
+T 3 apply 0 inject 1 | old   71.7 us  fast   67.2 us | bitwise equal | hash 5f0e4cc47c8f3c9f
+T 3 apply 1 inject 0 | old   79.0 us  fast   70.3 us | bitwise equal | hash 88d04a2eb5e613fd
+T 3 apply 1 inject 1 | old   80.3 us  fast   71.8 us | bitwise equal | hash 92fbabf349ba9730
+T 4 apply 0 inject 0 | old   98.4 us  fast   76.1 us | bitwise equal | hash 5323c3b5608df65f
+T 4 apply 0 inject 1 | old  101.2 us  fast   78.3 us | bitwise equal | hash c48efac0bc12ec26
+T 4 apply 1 inject 0 | old  107.2 us  fast   79.7 us | bitwise equal | hash ee51bba89733386e
+T 4 apply 1 inject 1 | old  110.4 us  fast   82.4 us | bitwise equal | hash 1f6090c7af78f88e
+T 5 apply 0 inject 0 | old  112.5 us  fast   87.7 us | bitwise equal | hash e24ca62ee7d47f0e
+T 5 apply 0 inject 1 | old  117.3 us  fast   92.4 us | bitwise equal | hash 7d937f2600f00d74
+T 5 apply 1 inject 0 | old  122.0 us  fast   91.8 us | bitwise equal | hash fd83d9c0826e172c
+T 5 apply 1 inject 1 | old  126.7 us  fast   96.8 us | bitwise equal | hash 2f7185dfa1583b9b
+T 6 apply 0 inject 0 | old  133.6 us  fast   98.2 us | bitwise equal | hash c3ec36912365b570
+T 6 apply 0 inject 1 | old  139.2 us  fast  103.5 us | bitwise equal | hash 86b94f9ca4c3cb84
+T 6 apply 1 inject 0 | old  145.3 us  fast  102.7 us | bitwise equal | hash e36b15f8a1d5046d
+T 6 apply 1 inject 1 | old  151.2 us  fast  107.4 us | bitwise equal | hash 608cf8946e9bf6f4
+T 7 apply 0 inject 0 | old  145.8 us  fast  123.7 us | bitwise equal | hash 326ca7a598ecdbdb
+T 7 apply 0 inject 1 | old  153.1 us  fast  131.1 us | bitwise equal | hash 8ea2bd909dcdabcf
+T 7 apply 1 inject 0 | old  155.5 us  fast  128.0 us | bitwise equal | hash 1bd6750f24301ba9
+T 7 apply 1 inject 1 | old  163.2 us  fast  135.1 us | bitwise equal | hash 0f720419ab3a3628
+T 8 apply 0 inject 0 | old  156.4 us  fast  132.9 us | bitwise equal | hash e40cd9f182db1b09
+T 8 apply 0 inject 1 | old  166.9 us  fast  143.2 us | bitwise equal | hash bde1100060d4ae95
+T 8 apply 1 inject 0 | old  166.5 us  fast  137.7 us | bitwise equal | hash 76f6ab735aa37064
+T 8 apply 1 inject 1 | old  176.7 us  fast  147.3 us | bitwise equal | hash a1975912328e0d67
+Q8 vs bf16 T 1 apply 0 | rel rms lo 0.0062 mixed 0.0010 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0053 | hash 8e78e1b10ee11caf
+Q8 vs bf16 T 1 apply 1 | rel rms lo 0.0057 mixed 0.0008 | max |dR,dinject| 6.26e-07 | q8_1 image vs mixed rel rms 0.0054 | hash 15f47a3b21be24db
+Q8 vs bf16 T 2 apply 0 | rel rms lo 0.0057 mixed 0.0010 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 3a3e7d394f601728
+Q8 vs bf16 T 2 apply 1 | rel rms lo 0.0056 mixed 0.0008 | max |dR,dinject| 6.26e-07 | q8_1 image vs mixed rel rms 0.0054 | hash 2f34aae57eff3bc5
+Q8 vs bf16 T 3 apply 0 | rel rms lo 0.0056 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 2f303cd33d879edc
+Q8 vs bf16 T 3 apply 1 | rel rms lo 0.0054 mixed 0.0008 | max |dR,dinject| 6.26e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 72b578cf1fcb8dc2
+Q8 vs bf16 T 4 apply 0 | rel rms lo 0.0054 mixed 0.0010 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 1d8f08669a094f84
+Q8 vs bf16 T 4 apply 1 | rel rms lo 0.0053 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 06fb87e5b8c86006
+Q8 vs bf16 T 5 apply 0 | rel rms lo 0.0056 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 5bf9e1c71918d131
+Q8 vs bf16 T 5 apply 1 | rel rms lo 0.0055 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 17542d60471e28ec
+Q8 vs bf16 T 6 apply 0 | rel rms lo 0.0055 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 8318f79baf7566e3
+Q8 vs bf16 T 6 apply 1 | rel rms lo 0.0054 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 29346e341f39c443
+Q8 vs bf16 T 7 apply 0 | rel rms lo 0.0055 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0055 | hash c3dd5be211d3fb57
+Q8 vs bf16 T 7 apply 1 | rel rms lo 0.0054 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 859658883e449d13
+Q8 vs bf16 T 8 apply 0 | rel rms lo 0.0054 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0055 | hash ed0f4e9953fbe748
+Q8 vs bf16 T 8 apply 1 | rel rms lo 0.0054 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0056 | hash e6f4a98be24d50c4
+fused_gr_bench: 0 differing
+--- STRATA_GR_Q8_GFX906=9 ---
+T 1 apply 0 inject 0 | old   51.1 us  fast   47.0 us | bitwise equal | hash ee911f5db96566a0
+T 1 apply 0 inject 1 | old   51.0 us  fast   46.9 us | bitwise equal | hash 89e97ce7c73a0091
+T 1 apply 1 inject 0 | old   59.6 us  fast   51.2 us | bitwise equal | hash 8e0e386e716b100f
+T 1 apply 1 inject 1 | old   59.7 us  fast   51.1 us | bitwise equal | hash e1dc5ac874d2154b
+T 2 apply 0 inject 0 | old   61.2 us  fast   56.4 us | bitwise equal | hash aea4bb602c73f991
+T 2 apply 0 inject 1 | old   61.3 us  fast   56.6 us | bitwise equal | hash 1bab67277ee51cc7
+T 2 apply 1 inject 0 | old   69.8 us  fast   60.3 us | bitwise equal | hash aae6c98283602fe9
+T 2 apply 1 inject 1 | old   69.9 us  fast   60.5 us | bitwise equal | hash 8fa0642a2848214b
+T 3 apply 0 inject 0 | old   70.6 us  fast   66.2 us | bitwise equal | hash bd131c3f97de4b71
+T 3 apply 0 inject 1 | old   71.8 us  fast   67.5 us | bitwise equal | hash 5f0e4cc47c8f3c9f
+T 3 apply 1 inject 0 | old   79.1 us  fast   70.4 us | bitwise equal | hash 88d04a2eb5e613fd
+T 3 apply 1 inject 1 | old   80.3 us  fast   71.9 us | bitwise equal | hash 92fbabf349ba9730
+T 4 apply 0 inject 0 | old   98.6 us  fast   76.2 us | bitwise equal | hash 5323c3b5608df65f
+T 4 apply 0 inject 1 | old  101.1 us  fast   78.6 us | bitwise equal | hash c48efac0bc12ec26
+T 4 apply 1 inject 0 | old  107.5 us  fast   79.7 us | bitwise equal | hash ee51bba89733386e
+T 4 apply 1 inject 1 | old  110.4 us  fast   82.3 us | bitwise equal | hash 1f6090c7af78f88e
+T 5 apply 0 inject 0 | old  112.5 us  fast   87.7 us | bitwise equal | hash e24ca62ee7d47f0e
+T 5 apply 0 inject 1 | old  117.5 us  fast   92.5 us | bitwise equal | hash 7d937f2600f00d74
+T 5 apply 1 inject 0 | old  121.8 us  fast   91.9 us | bitwise equal | hash fd83d9c0826e172c
+T 5 apply 1 inject 1 | old  126.7 us  fast   96.6 us | bitwise equal | hash 2f7185dfa1583b9b
+T 6 apply 0 inject 0 | old  133.6 us  fast   98.3 us | bitwise equal | hash c3ec36912365b570
+T 6 apply 0 inject 1 | old  139.2 us  fast  103.2 us | bitwise equal | hash 86b94f9ca4c3cb84
+T 6 apply 1 inject 0 | old  145.0 us  fast  102.6 us | bitwise equal | hash e36b15f8a1d5046d
+T 6 apply 1 inject 1 | old  151.0 us  fast  107.3 us | bitwise equal | hash 608cf8946e9bf6f4
+T 7 apply 0 inject 0 | old  145.7 us  fast  123.6 us | bitwise equal | hash 326ca7a598ecdbdb
+T 7 apply 0 inject 1 | old  153.2 us  fast  131.1 us | bitwise equal | hash 8ea2bd909dcdabcf
+T 7 apply 1 inject 0 | old  155.9 us  fast  128.3 us | bitwise equal | hash 1bd6750f24301ba9
+T 7 apply 1 inject 1 | old  162.8 us  fast  135.3 us | bitwise equal | hash 0f720419ab3a3628
+T 8 apply 0 inject 0 | old  156.6 us  fast  133.1 us | bitwise equal | hash e40cd9f182db1b09
+T 8 apply 0 inject 1 | old  166.9 us  fast  143.4 us | bitwise equal | hash bde1100060d4ae95
+T 8 apply 1 inject 0 | old  166.8 us  fast  137.5 us | bitwise equal | hash 76f6ab735aa37064
+T 8 apply 1 inject 1 | old  176.9 us  fast  147.5 us | bitwise equal | hash a1975912328e0d67
+Q8 vs bf16 T 1 apply 0 | rel rms lo 0.0000 mixed 0.0010 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0053 | hash 24ae8fb9fac03ecf
+Q8 vs bf16 T 1 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 6.26e-07 | q8_1 image vs mixed rel rms 0.0054 | hash 2123991ce0c461ca
+Q8 vs bf16 T 2 apply 0 | rel rms lo 0.0000 mixed 0.0010 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 88fd416215193c29
+Q8 vs bf16 T 2 apply 1 | rel rms lo 0.0000 mixed 0.0008 | max |dR,dinject| 6.26e-07 | q8_1 image vs mixed rel rms 0.0054 | hash 6f0e99a01cd59413
+Q8 vs bf16 T 3 apply 0 | rel rms lo 0.0056 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 2f303cd33d879edc
+Q8 vs bf16 T 3 apply 1 | rel rms lo 0.0054 mixed 0.0008 | max |dR,dinject| 6.26e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 72b578cf1fcb8dc2
+Q8 vs bf16 T 4 apply 0 | rel rms lo 0.0054 mixed 0.0010 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 1d8f08669a094f84
+Q8 vs bf16 T 4 apply 1 | rel rms lo 0.0053 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 06fb87e5b8c86006
+Q8 vs bf16 T 5 apply 0 | rel rms lo 0.0056 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 5bf9e1c71918d131
+Q8 vs bf16 T 5 apply 1 | rel rms lo 0.0055 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 17542d60471e28ec
+Q8 vs bf16 T 6 apply 0 | rel rms lo 0.0055 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0054 | hash 8318f79baf7566e3
+Q8 vs bf16 T 6 apply 1 | rel rms lo 0.0054 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 29346e341f39c443
+Q8 vs bf16 T 7 apply 0 | rel rms lo 0.0055 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0055 | hash c3dd5be211d3fb57
+Q8 vs bf16 T 7 apply 1 | rel rms lo 0.0054 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0055 | hash 859658883e449d13
+Q8 vs bf16 T 8 apply 0 | rel rms lo 0.0054 mixed 0.0009 | max |dR,dinject| 1.19e-06 | q8_1 image vs mixed rel rms 0.0055 | hash ed0f4e9953fbe748
+Q8 vs bf16 T 8 apply 1 | rel rms lo 0.0054 mixed 0.0008 | max |dR,dinject| 9.54e-07 | q8_1 image vs mixed rel rms 0.0056 | hash e6f4a98be24d50c4
+fused_gr_bench: 0 differing
+=== 3. DFLASH2 GEMM (dflash2_gemm_bench) ===
+--- baseline ---
+q8 gate+up 2560->7680 x2          variant  1: bitwise    149.0 us   280.4 GB/s
+q8 gate+up 2560->7680 x2          variant  2: bitwise    138.5 us   301.7 GB/s
+q8 gate+up 2560->7680 x2          variant 10: bitwise     96.0 us   435.4 GB/s
+q8 gate+up 2560->7680 x2          variant 11: bitwise    143.5 us   291.1 GB/s
+q8 gate+up 2560->7680 x2          variant 12: bitwise    140.2 us   298.0 GB/s
+q8 gate+up 2560->7680 x2          variant 13: bitwise    138.3 us   302.0 GB/s
+q8 gate+up 2560->7680 x2          variant 14: bitwise    139.5 us   299.4 GB/s
+q8 gate+up 2560->7680 x2          variant 15: bitwise    228.0 us   183.3 GB/s
+q8 gate+up 2560->7680 x2          variant 16: bitwise    171.4 us   243.7 GB/s
+q8 gate+up 2560->7680 x2          variant 17: bitwise    136.5 us   306.0 GB/s
+q8 gate+up 2560->7680 x2          variant 18: bitwise    170.5 us   245.1 GB/s
+q8 gate+up 2560->7680 x2          variant 19: bitwise    136.7 us   305.7 GB/s
+q8 gate+up 2560->7680 x2          variant 20: bitwise    114.1 us   366.1 GB/s
+q8 gate+up 2560->7680 x2          variant 21: bitwise    121.6 us   343.6 GB/s
+q8 gate+up 2560->7680 x2          variant 22: bitwise    222.7 us   187.6 GB/s
+q8 gate+up 2560->7680 x2          variant 23: bitwise    169.9 us   245.9 GB/s
+q8 down 7680->2560                variant  1: bitwise     93.2 us   224.0 GB/s
+q8 down 7680->2560                variant  2: bitwise     88.0 us   237.3 GB/s
+q8 down 7680->2560                variant 10: bitwise     68.6 us   304.6 GB/s
+q8 down 7680->2560                variant 11: bitwise    101.1 us   206.7 GB/s
+q8 down 7680->2560                variant 12: bitwise     90.3 us   231.3 GB/s
+q8 down 7680->2560                variant 13: bitwise    101.5 us   205.8 GB/s
+q8 down 7680->2560                variant 14: bitwise     90.0 us   232.2 GB/s
+q8 down 7680->2560                variant 15: bitwise    183.4 us   113.9 GB/s
+q8 down 7680->2560                variant 16: bitwise    124.1 us   168.3 GB/s
+q8 down 7680->2560                variant 17: bitwise    102.7 us   203.5 GB/s
+q8 down 7680->2560                variant 18: bitwise    125.2 us   166.8 GB/s
+q8 down 7680->2560                variant 19: bitwise     81.6 us   256.0 GB/s
+q8 down 7680->2560                variant 20: bitwise    121.1 us   172.5 GB/s
+q8 down 7680->2560                variant 21: bitwise    122.5 us   170.5 GB/s
+q8 down 7680->2560                variant 22: bitwise    184.7 us   113.1 GB/s
+q8 down 7680->2560                variant 23: bitwise    123.2 us   169.5 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant  1: bitwise     71.8 us   232.6 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant  2: bitwise     65.1 us   256.9 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 10: bitwise     51.7 us   323.5 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 11: bitwise     64.4 us   259.6 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 12: bitwise     61.7 us   270.9 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 13: bitwise     63.8 us   262.0 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 14: bitwise     60.8 us   274.9 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 15: bitwise     97.0 us   172.3 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 16: bitwise     73.1 us   228.6 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 17: bitwise     63.0 us   265.3 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 18: bitwise     73.8 us   226.5 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 19: bitwise     60.6 us   275.6 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 20: bitwise     49.9 us   335.0 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 21: bitwise     52.0 us   321.2 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 22: bitwise     97.4 us   171.5 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 23: bitwise     71.9 us   232.5 GB/s
+q8 o 4096->2560                   variant  1: bitwise     62.5 us   178.4 GB/s
+q8 o 4096->2560                   variant  2: bitwise     55.6 us   200.3 GB/s
+q8 o 4096->2560                   variant 10: bitwise     50.4 us   221.2 GB/s
+q8 o 4096->2560                   variant 11: bitwise     61.9 us   180.0 GB/s
+q8 o 4096->2560                   variant 12: bitwise     63.4 us   175.8 GB/s
+q8 o 4096->2560                   variant 13: bitwise     61.6 us   180.9 GB/s
+q8 o 4096->2560                   variant 14: bitwise     64.2 us   173.5 GB/s
+q8 o 4096->2560                   variant 15: bitwise     97.6 us   114.2 GB/s
+q8 o 4096->2560                   variant 16: bitwise     68.5 us   162.7 GB/s
+q8 o 4096->2560                   variant 17: bitwise     59.1 us   188.7 GB/s
+q8 o 4096->2560                   variant 18: bitwise     68.7 us   162.2 GB/s
+q8 o 4096->2560                   variant 19: bitwise     50.8 us   219.2 GB/s
+q8 o 4096->2560                   variant 20: bitwise     83.3 us   133.8 GB/s
+q8 o 4096->2560                   variant 21: bitwise     83.6 us   133.2 GB/s
+q8 o 4096->2560                   variant 22: bitwise     98.6 us   113.0 GB/s
+q8 o 4096->2560                   variant 23: bitwise     68.2 us   163.4 GB/s
+q8 fc 12800->2560                 variant  1: bitwise    144.5 us   241.0 GB/s
+q8 fc 12800->2560                 variant  2: bitwise    134.4 us   259.0 GB/s
+q8 fc 12800->2560                 variant 10: bitwise    115.5 us   301.3 GB/s
+q8 fc 12800->2560                 variant 11: bitwise    164.9 us   211.1 GB/s
+q8 fc 12800->2560                 variant 12: bitwise    146.8 us   237.2 GB/s
+q8 fc 12800->2560                 variant 13: bitwise    166.8 us   208.8 GB/s
+q8 fc 12800->2560                 variant 14: bitwise    147.6 us   235.9 GB/s
+q8 fc 12800->2560                 variant 15: bitwise    345.9 us   100.7 GB/s
+q8 fc 12800->2560                 variant 16: bitwise    225.4 us   154.5 GB/s
+q8 fc 12800->2560                 variant 17: bitwise    168.7 us   206.4 GB/s
+q8 fc 12800->2560                 variant 18: bitwise    226.3 us   153.9 GB/s
+q8 fc 12800->2560                 variant 19: bitwise    142.4 us   244.5 GB/s
+q8 fc 12800->2560                 variant 20: bitwise    284.7 us   122.3 GB/s
+q8 fc 12800->2560                 variant 21: bitwise    284.9 us   122.2 GB/s
+q8 fc 12800->2560                 variant 22: bitwise    346.9 us   100.4 GB/s
+q8 fc 12800->2560                 variant 23: bitwise    223.7 us   155.7 GB/s
+q8 kv 2560->1024 x2               variant  1: bitwise     33.4 us   166.7 GB/s
+q8 kv 2560->1024 x2               variant  2: bitwise     32.7 us   170.2 GB/s
+q8 kv 2560->1024 x2               variant 10: bitwise     26.2 us   212.4 GB/s
+q8 kv 2560->1024 x2               variant 11: bitwise     30.6 us   182.2 GB/s
+q8 kv 2560->1024 x2               variant 12: bitwise     28.4 us   196.4 GB/s
+q8 kv 2560->1024 x2               variant 13: bitwise     29.3 us   189.9 GB/s
+q8 kv 2560->1024 x2               variant 14: bitwise     25.5 us   218.7 GB/s
+q8 kv 2560->1024 x2               variant 15: bitwise     42.7 us   130.3 GB/s
+q8 kv 2560->1024 x2               variant 16: bitwise     31.8 us   175.2 GB/s
+q8 kv 2560->1024 x2               variant 17: bitwise     27.9 us   199.9 GB/s
+q8 kv 2560->1024 x2               variant 18: bitwise     31.9 us   174.8 GB/s
+q8 kv 2560->1024 x2               variant 19: bitwise     26.7 us   208.8 GB/s
+q8 kv 2560->1024 x2               variant 20: bitwise     21.6 us   258.0 GB/s
+q8 kv 2560->1024 x2               variant 21: bitwise     22.5 us   247.9 GB/s
+q8 kv 2560->1024 x2               variant 22: bitwise     42.9 us   129.8 GB/s
+q8 kv 2560->1024 x2               variant 23: bitwise     31.1 us   179.1 GB/s
+q8 akp 2560->640                  variant  1: bitwise     22.1 us    78.9 GB/s
+q8 akp 2560->640                  variant  2: bitwise     21.5 us    80.9 GB/s
+q8 akp 2560->640                  variant 10: bitwise     17.0 us   102.5 GB/s
+q8 akp 2560->640                  variant 11: bitwise     14.4 us   120.9 GB/s
+q8 akp 2560->640                  variant 12: bitwise     13.6 us   127.8 GB/s
+q8 akp 2560->640                  variant 13: bitwise     14.6 us   119.4 GB/s
+q8 akp 2560->640                  variant 14: bitwise     14.2 us   123.0 GB/s
+q8 akp 2560->640                  variant 15: bitwise     18.8 us    92.8 GB/s
+q8 akp 2560->640                  variant 16: bitwise     13.9 us   124.8 GB/s
+q8 akp 2560->640                  variant 17: bitwise     13.2 us   132.2 GB/s
+q8 akp 2560->640                  variant 18: bitwise     13.4 us   130.1 GB/s
+q8 akp 2560->640                  variant 19: bitwise     13.1 us   132.4 GB/s
+q8 akp 2560->640                  variant 20: bitwise      9.0 us   194.0 GB/s
+q8 akp 2560->640                  variant 21: bitwise      9.8 us   177.8 GB/s
+q8 akp 2560->640                  variant 22: bitwise     15.9 us   109.2 GB/s
+q8 akp 2560->640                  variant 23: bitwise     12.3 us   141.4 GB/s
+q8 sel 2560->256                  variant  1: bitwise     21.7 us    32.2 GB/s
+q8 sel 2560->256                  variant  2: bitwise     20.5 us    34.0 GB/s
+q8 sel 2560->256                  variant 10: bitwise     16.3 us    42.7 GB/s
+q8 sel 2560->256                  variant 11: bitwise     13.3 us    52.2 GB/s
+q8 sel 2560->256                  variant 12: bitwise     12.5 us    55.5 GB/s
+q8 sel 2560->256                  variant 13: bitwise     13.4 us    51.8 GB/s
+q8 sel 2560->256                  variant 14: bitwise     12.6 us    55.3 GB/s
+q8 sel 2560->256                  variant 15: bitwise     17.3 us    40.1 GB/s
+q8 sel 2560->256                  variant 16: bitwise     12.6 us    55.1 GB/s
+q8 sel 2560->256                  variant 17: bitwise     12.5 us    55.8 GB/s
+q8 sel 2560->256                  variant 18: bitwise     11.4 us    61.2 GB/s
+q8 sel 2560->256                  variant 19: bitwise     12.7 us    54.7 GB/s
+q8 sel 2560->256                  variant 20: bitwise      8.0 us    86.9 GB/s
+q8 sel 2560->256                  variant 21: bitwise      8.0 us    86.6 GB/s
+q8 sel 2560->256                  variant 22: bitwise     15.6 us    44.7 GB/s
+q8 sel 2560->256                  variant 23: bitwise     11.2 us    62.3 GB/s
+--- STRATA_DF2_GFX906=1 ---
+q8 gate+up 2560->7680 x2          variant  1: bitwise    148.1 us   282.2 GB/s
+q8 gate+up 2560->7680 x2          variant  2: bitwise    137.2 us   304.5 GB/s
+q8 gate+up 2560->7680 x2          variant 10: bitwise     95.8 us   436.0 GB/s
+q8 gate+up 2560->7680 x2          variant 11: bitwise    143.8 us   290.5 GB/s
+q8 gate+up 2560->7680 x2          variant 12: bitwise    139.1 us   300.4 GB/s
+q8 gate+up 2560->7680 x2          variant 13: bitwise    137.9 us   302.9 GB/s
+q8 gate+up 2560->7680 x2          variant 14: bitwise    138.3 us   302.2 GB/s
+q8 gate+up 2560->7680 x2          variant 15: bitwise    226.6 us   184.3 GB/s
+q8 gate+up 2560->7680 x2          variant 16: bitwise    170.0 us   245.7 GB/s
+q8 gate+up 2560->7680 x2          variant 17: bitwise    135.8 us   307.7 GB/s
+q8 gate+up 2560->7680 x2          variant 18: bitwise    169.2 us   247.0 GB/s
+q8 gate+up 2560->7680 x2          variant 19: bitwise    135.3 us   308.7 GB/s
+q8 gate+up 2560->7680 x2          variant 20: bitwise    114.0 us   366.4 GB/s
+q8 gate+up 2560->7680 x2          variant 21: bitwise    120.4 us   346.9 GB/s
+q8 gate+up 2560->7680 x2          variant 22: bitwise    221.3 us   188.8 GB/s
+q8 gate+up 2560->7680 x2          variant 23: bitwise    168.4 us   248.0 GB/s
+q8 down 7680->2560                variant  1: bitwise     92.6 us   225.6 GB/s
+q8 down 7680->2560                variant  2: bitwise     87.9 us   237.7 GB/s
+q8 down 7680->2560                variant 10: bitwise     68.7 us   304.1 GB/s
+q8 down 7680->2560                variant 11: bitwise    101.1 us   206.6 GB/s
+q8 down 7680->2560                variant 12: bitwise     90.4 us   231.1 GB/s
+q8 down 7680->2560                variant 13: bitwise    101.6 us   205.6 GB/s
+q8 down 7680->2560                variant 14: bitwise     90.1 us   231.8 GB/s
+q8 down 7680->2560                variant 15: bitwise    183.0 us   114.2 GB/s
+q8 down 7680->2560                variant 16: bitwise    124.0 us   168.5 GB/s
+q8 down 7680->2560                variant 17: bitwise    102.7 us   203.4 GB/s
+q8 down 7680->2560                variant 18: bitwise    125.2 us   166.8 GB/s
+q8 down 7680->2560                variant 19: bitwise     81.7 us   255.6 GB/s
+q8 down 7680->2560                variant 20: bitwise    121.0 us   172.7 GB/s
+q8 down 7680->2560                variant 21: bitwise    122.9 us   170.0 GB/s
+q8 down 7680->2560                variant 22: bitwise    184.4 us   113.3 GB/s
+q8 down 7680->2560                variant 23: bitwise    123.2 us   169.6 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant  1: bitwise     71.7 us   233.1 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant  2: bitwise     65.0 us   257.1 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 10: bitwise     51.5 us   324.2 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 11: bitwise     64.2 us   260.1 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 12: bitwise     61.8 us   270.3 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 13: bitwise     63.8 us   261.9 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 14: bitwise     61.1 us   273.6 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 15: bitwise     96.8 us   172.7 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 16: bitwise     73.0 us   229.1 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 17: bitwise     63.3 us   263.9 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 18: bitwise     73.7 us   226.7 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 19: bitwise     60.7 us   275.3 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 20: bitwise     49.8 us   335.4 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 21: bitwise     52.1 us   321.0 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 22: bitwise     97.3 us   171.8 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 23: bitwise     71.8 us   232.8 GB/s
+q8 o 4096->2560                   variant  1: bitwise     62.0 us   179.8 GB/s
+q8 o 4096->2560                   variant  2: bitwise     55.5 us   200.9 GB/s
+q8 o 4096->2560                   variant 10: bitwise     51.3 us   217.0 GB/s
+q8 o 4096->2560                   variant 11: bitwise     61.7 us   180.5 GB/s
+q8 o 4096->2560                   variant 12: bitwise     63.0 us   176.7 GB/s
+q8 o 4096->2560                   variant 13: bitwise     61.4 us   181.3 GB/s
+q8 o 4096->2560                   variant 14: bitwise     64.1 us   173.9 GB/s
+q8 o 4096->2560                   variant 15: bitwise     97.3 us   114.5 GB/s
+q8 o 4096->2560                   variant 16: bitwise     68.8 us   161.8 GB/s
+q8 o 4096->2560                   variant 17: bitwise     59.0 us   188.9 GB/s
+q8 o 4096->2560                   variant 18: bitwise     69.1 us   161.2 GB/s
+q8 o 4096->2560                   variant 19: bitwise     50.9 us   218.9 GB/s
+q8 o 4096->2560                   variant 20: bitwise     83.6 us   133.3 GB/s
+q8 o 4096->2560                   variant 21: bitwise     84.1 us   132.5 GB/s
+q8 o 4096->2560                   variant 22: bitwise     99.1 us   112.4 GB/s
+q8 o 4096->2560                   variant 23: bitwise     68.3 us   163.1 GB/s
+q8 fc 12800->2560                 variant  1: bitwise    143.7 us   242.3 GB/s
+q8 fc 12800->2560                 variant  2: bitwise    134.3 us   259.3 GB/s
+q8 fc 12800->2560                 variant 10: bitwise    115.5 us   301.4 GB/s
+q8 fc 12800->2560                 variant 11: bitwise    164.7 us   211.4 GB/s
+q8 fc 12800->2560                 variant 12: bitwise    146.8 us   237.2 GB/s
+q8 fc 12800->2560                 variant 13: bitwise    166.7 us   208.9 GB/s
+q8 fc 12800->2560                 variant 14: bitwise    147.8 us   235.6 GB/s
+q8 fc 12800->2560                 variant 15: bitwise    346.1 us   100.6 GB/s
+q8 fc 12800->2560                 variant 16: bitwise    225.1 us   154.7 GB/s
+q8 fc 12800->2560                 variant 17: bitwise    168.8 us   206.3 GB/s
+q8 fc 12800->2560                 variant 18: bitwise    226.6 us   153.7 GB/s
+q8 fc 12800->2560                 variant 19: bitwise    142.5 us   244.4 GB/s
+q8 fc 12800->2560                 variant 20: bitwise    284.8 us   122.3 GB/s
+q8 fc 12800->2560                 variant 21: bitwise    284.6 us   122.3 GB/s
+q8 fc 12800->2560                 variant 22: bitwise    347.0 us   100.3 GB/s
+q8 fc 12800->2560                 variant 23: bitwise    223.7 us   155.6 GB/s
+q8 kv 2560->1024 x2               variant  1: bitwise     33.3 us   167.2 GB/s
+q8 kv 2560->1024 x2               variant  2: bitwise     32.5 us   171.6 GB/s
+q8 kv 2560->1024 x2               variant 10: bitwise     28.3 us   197.1 GB/s
+q8 kv 2560->1024 x2               variant 11: bitwise     30.6 us   182.1 GB/s
+q8 kv 2560->1024 x2               variant 12: bitwise     28.2 us   197.4 GB/s
+q8 kv 2560->1024 x2               variant 13: bitwise     28.9 us   192.8 GB/s
+q8 kv 2560->1024 x2               variant 14: bitwise     25.5 us   218.5 GB/s
+q8 kv 2560->1024 x2               variant 15: bitwise     42.7 us   130.6 GB/s
+q8 kv 2560->1024 x2               variant 16: bitwise     31.8 us   175.4 GB/s
+q8 kv 2560->1024 x2               variant 17: bitwise     27.8 us   200.3 GB/s
+q8 kv 2560->1024 x2               variant 18: bitwise     31.8 us   175.3 GB/s
+q8 kv 2560->1024 x2               variant 19: bitwise     26.6 us   209.7 GB/s
+q8 kv 2560->1024 x2               variant 20: bitwise     21.6 us   258.0 GB/s
+q8 kv 2560->1024 x2               variant 21: bitwise     22.4 us   248.4 GB/s
+q8 kv 2560->1024 x2               variant 22: bitwise     42.9 us   129.8 GB/s
+q8 kv 2560->1024 x2               variant 23: bitwise     31.1 us   179.3 GB/s
+q8 akp 2560->640                  variant  1: bitwise     22.3 us    78.2 GB/s
+q8 akp 2560->640                  variant  2: bitwise     21.4 us    81.4 GB/s
+q8 akp 2560->640                  variant 10: bitwise     17.0 us   102.4 GB/s
+q8 akp 2560->640                  variant 11: bitwise     14.5 us   120.4 GB/s
+q8 akp 2560->640                  variant 12: bitwise     13.6 us   127.8 GB/s
+q8 akp 2560->640                  variant 13: bitwise     14.6 us   119.5 GB/s
+q8 akp 2560->640                  variant 14: bitwise     14.1 us   123.0 GB/s
+q8 akp 2560->640                  variant 15: bitwise     18.8 us    92.8 GB/s
+q8 akp 2560->640                  variant 16: bitwise     14.0 us   124.3 GB/s
+q8 akp 2560->640                  variant 17: bitwise     13.0 us   133.8 GB/s
+q8 akp 2560->640                  variant 18: bitwise     13.1 us   133.0 GB/s
+q8 akp 2560->640                  variant 19: bitwise     13.2 us   131.9 GB/s
+q8 akp 2560->640                  variant 20: bitwise      9.0 us   193.0 GB/s
+q8 akp 2560->640                  variant 21: bitwise      9.8 us   177.3 GB/s
+q8 akp 2560->640                  variant 22: bitwise     15.9 us   109.3 GB/s
+q8 akp 2560->640                  variant 23: bitwise     12.3 us   141.4 GB/s
+q8 sel 2560->256                  variant  1: bitwise     21.8 us    32.0 GB/s
+q8 sel 2560->256                  variant  2: bitwise     20.5 us    33.9 GB/s
+q8 sel 2560->256                  variant 10: bitwise     16.3 us    42.8 GB/s
+q8 sel 2560->256                  variant 11: bitwise     13.3 us    52.2 GB/s
+q8 sel 2560->256                  variant 12: bitwise     12.5 us    55.6 GB/s
+q8 sel 2560->256                  variant 13: bitwise     13.5 us    51.6 GB/s
+q8 sel 2560->256                  variant 14: bitwise     12.5 us    55.5 GB/s
+q8 sel 2560->256                  variant 15: bitwise     17.4 us    40.1 GB/s
+q8 sel 2560->256                  variant 16: bitwise     12.7 us    54.7 GB/s
+q8 sel 2560->256                  variant 17: bitwise     13.4 us    52.1 GB/s
+q8 sel 2560->256                  variant 18: bitwise     11.9 us    58.5 GB/s
+q8 sel 2560->256                  variant 19: bitwise     13.1 us    53.1 GB/s
+q8 sel 2560->256                  variant 20: bitwise      8.0 us    86.6 GB/s
+q8 sel 2560->256                  variant 21: bitwise      8.0 us    86.7 GB/s
+q8 sel 2560->256                  variant 22: bitwise     15.6 us    44.7 GB/s
+q8 sel 2560->256                  variant 23: bitwise     11.2 us    62.1 GB/s
+--- STRATA_DF2_FDOT2=1 ---
+q8 gate+up 2560->7680 x2          variant  1: bitwise    147.8 us   282.8 GB/s
+q8 gate+up 2560->7680 x2          variant  2: bitwise    137.2 us   304.4 GB/s
+q8 gate+up 2560->7680 x2          variant 10: bitwise     95.9 us   435.4 GB/s
+q8 gate+up 2560->7680 x2          variant 11: bitwise    145.0 us   288.1 GB/s
+q8 gate+up 2560->7680 x2          variant 12: bitwise    139.1 us   300.4 GB/s
+q8 gate+up 2560->7680 x2          variant 13: bitwise    138.4 us   301.9 GB/s
+q8 gate+up 2560->7680 x2          variant 14: bitwise    138.2 us   302.4 GB/s
+q8 gate+up 2560->7680 x2          variant 15: bitwise    226.3 us   184.6 GB/s
+q8 gate+up 2560->7680 x2          variant 16: bitwise    170.0 us   245.7 GB/s
+q8 gate+up 2560->7680 x2          variant 17: bitwise    136.2 us   306.8 GB/s
+q8 gate+up 2560->7680 x2          variant 18: bitwise    169.0 us   247.2 GB/s
+q8 gate+up 2560->7680 x2          variant 19: bitwise    135.6 us   308.0 GB/s
+q8 gate+up 2560->7680 x2          variant 20: bitwise    114.2 us   365.9 GB/s
+q8 gate+up 2560->7680 x2          variant 21: bitwise    120.3 us   347.2 GB/s
+q8 gate+up 2560->7680 x2          variant 22: bitwise    221.7 us   188.5 GB/s
+q8 gate+up 2560->7680 x2          variant 23: bitwise    168.4 us   248.1 GB/s
+q8 down 7680->2560                variant  1: bitwise     92.8 us   225.1 GB/s
+q8 down 7680->2560                variant  2: bitwise     87.7 us   238.3 GB/s
+q8 down 7680->2560                variant 10: bitwise     68.7 us   304.0 GB/s
+q8 down 7680->2560                variant 11: bitwise    101.1 us   206.6 GB/s
+q8 down 7680->2560                variant 12: bitwise     90.4 us   231.0 GB/s
+q8 down 7680->2560                variant 13: bitwise    101.6 us   205.6 GB/s
+q8 down 7680->2560                variant 14: bitwise     90.1 us   231.8 GB/s
+q8 down 7680->2560                variant 15: bitwise    183.4 us   113.9 GB/s
+q8 down 7680->2560                variant 16: bitwise    124.1 us   168.3 GB/s
+q8 down 7680->2560                variant 17: bitwise    102.6 us   203.6 GB/s
+q8 down 7680->2560                variant 18: bitwise    125.3 us   166.7 GB/s
+q8 down 7680->2560                variant 19: bitwise     81.7 us   255.8 GB/s
+q8 down 7680->2560                variant 20: bitwise    121.0 us   172.7 GB/s
+q8 down 7680->2560                variant 21: bitwise    122.8 us   170.0 GB/s
+q8 down 7680->2560                variant 22: bitwise    184.5 us   113.2 GB/s
+q8 down 7680->2560                variant 23: bitwise    123.1 us   169.7 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant  1: bitwise     71.5 us   233.8 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant  2: bitwise     64.9 us   257.5 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 10: bitwise     51.1 us   327.0 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 11: bitwise     64.3 us   260.0 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 12: bitwise     61.8 us   270.6 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 13: bitwise     63.8 us   262.1 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 14: bitwise     61.1 us   273.7 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 15: bitwise     96.8 us   172.7 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 16: bitwise     73.1 us   228.5 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 17: bitwise     63.0 us   265.2 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 18: bitwise     73.8 us   226.4 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 19: bitwise     60.6 us   275.5 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 20: bitwise     49.8 us   335.3 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 21: bitwise     52.1 us   320.5 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 22: bitwise     97.5 us   171.4 GB/s
+q8 qkv 2560->(4096,1024,1024)     variant 23: bitwise     72.0 us   232.0 GB/s
+q8 o 4096->2560                   variant  1: bitwise     62.3 us   178.8 GB/s
+q8 o 4096->2560                   variant  2: bitwise     55.3 us   201.6 GB/s
+q8 o 4096->2560                   variant 10: bitwise     50.1 us   222.2 GB/s
+q8 o 4096->2560                   variant 11: bitwise     61.9 us   180.1 GB/s
+q8 o 4096->2560                   variant 12: bitwise     62.9 us   177.1 GB/s
+q8 o 4096->2560                   variant 13: bitwise     61.6 us   180.9 GB/s
+q8 o 4096->2560                   variant 14: bitwise     64.4 us   172.9 GB/s
+q8 o 4096->2560                   variant 15: bitwise     97.4 us   114.4 GB/s
+q8 o 4096->2560                   variant 16: bitwise     68.9 us   161.7 GB/s
+q8 o 4096->2560                   variant 17: bitwise     58.9 us   189.3 GB/s
+q8 o 4096->2560                   variant 18: bitwise     68.9 us   161.7 GB/s
+q8 o 4096->2560                   variant 19: bitwise     50.8 us   219.1 GB/s
+q8 o 4096->2560                   variant 20: bitwise     83.8 us   133.0 GB/s
+q8 o 4096->2560                   variant 21: bitwise     83.9 us   132.9 GB/s
+q8 o 4096->2560                   variant 22: bitwise     98.5 us   113.1 GB/s
+q8 o 4096->2560                   variant 23: bitwise     68.2 us   163.4 GB/s
+q8 fc 12800->2560                 variant  1: bitwise    144.0 us   241.8 GB/s
+q8 fc 12800->2560                 variant  2: bitwise    134.4 us   259.0 GB/s
+q8 fc 12800->2560                 variant 10: bitwise    114.2 us   304.9 GB/s
+q8 fc 12800->2560                 variant 11: bitwise    164.6 us   211.5 GB/s
+q8 fc 12800->2560                 variant 12: bitwise    146.9 us   237.0 GB/s
+q8 fc 12800->2560                 variant 13: bitwise    166.5 us   209.1 GB/s
+q8 fc 12800->2560                 variant 14: bitwise    147.7 us   235.8 GB/s
+q8 fc 12800->2560                 variant 15: bitwise    346.1 us   100.6 GB/s
+q8 fc 12800->2560                 variant 16: bitwise    225.0 us   154.7 GB/s
+q8 fc 12800->2560                 variant 17: bitwise    168.6 us   206.4 GB/s
+q8 fc 12800->2560                 variant 18: bitwise    226.2 us   153.9 GB/s
+q8 fc 12800->2560                 variant 19: bitwise    142.7 us   244.0 GB/s
+q8 fc 12800->2560                 variant 20: bitwise    284.9 us   122.2 GB/s
+q8 fc 12800->2560                 variant 21: bitwise    284.6 us   122.3 GB/s
+q8 fc 12800->2560                 variant 22: bitwise    346.8 us   100.4 GB/s
+q8 fc 12800->2560                 variant 23: bitwise    223.6 us   155.7 GB/s
+q8 kv 2560->1024 x2               variant  1: bitwise     33.4 us   166.6 GB/s
+q8 kv 2560->1024 x2               variant  2: bitwise     32.8 us   169.9 GB/s
+q8 kv 2560->1024 x2               variant 10: bitwise     26.4 us   210.8 GB/s
+q8 kv 2560->1024 x2               variant 11: bitwise     30.6 us   182.2 GB/s
+q8 kv 2560->1024 x2               variant 12: bitwise     28.3 us   197.1 GB/s
+q8 kv 2560->1024 x2               variant 13: bitwise     29.5 us   189.0 GB/s
+q8 kv 2560->1024 x2               variant 14: bitwise     25.6 us   217.7 GB/s
+q8 kv 2560->1024 x2               variant 15: bitwise     42.8 us   130.1 GB/s
+q8 kv 2560->1024 x2               variant 16: bitwise     31.7 us   175.5 GB/s
+q8 kv 2560->1024 x2               variant 17: bitwise     27.9 us   199.7 GB/s
+q8 kv 2560->1024 x2               variant 18: bitwise     31.8 us   175.0 GB/s
+q8 kv 2560->1024 x2               variant 19: bitwise     26.6 us   209.6 GB/s
+q8 kv 2560->1024 x2               variant 20: bitwise     21.6 us   258.2 GB/s
+q8 kv 2560->1024 x2               variant 21: bitwise     22.4 us   248.5 GB/s
+q8 kv 2560->1024 x2               variant 22: bitwise     43.0 us   129.6 GB/s
+q8 kv 2560->1024 x2               variant 23: bitwise     31.1 us   179.2 GB/s
+q8 akp 2560->640                  variant  1: bitwise     22.1 us    78.7 GB/s
+q8 akp 2560->640                  variant  2: bitwise     21.4 us    81.3 GB/s
+q8 akp 2560->640                  variant 10: bitwise     17.0 us   102.6 GB/s
+q8 akp 2560->640                  variant 11: bitwise     15.4 us   113.3 GB/s
+q8 akp 2560->640                  variant 12: bitwise     13.6 us   127.8 GB/s
+q8 akp 2560->640                  variant 13: bitwise     14.6 us   119.4 GB/s
+q8 akp 2560->640                  variant 14: bitwise     14.2 us   122.4 GB/s
+q8 akp 2560->640                  variant 15: bitwise     18.8 us    92.5 GB/s
+q8 akp 2560->640                  variant 16: bitwise     13.9 us   125.3 GB/s
+q8 akp 2560->640                  variant 17: bitwise     13.0 us   133.9 GB/s
+q8 akp 2560->640                  variant 18: bitwise     13.3 us   131.3 GB/s
+q8 akp 2560->640                  variant 19: bitwise     13.1 us   132.4 GB/s
+q8 akp 2560->640                  variant 20: bitwise      9.0 us   194.1 GB/s
+q8 akp 2560->640                  variant 21: bitwise      9.8 us   177.4 GB/s
+q8 akp 2560->640                  variant 22: bitwise     15.9 us   109.3 GB/s
+q8 akp 2560->640                  variant 23: bitwise     12.3 us   141.2 GB/s
+q8 sel 2560->256                  variant  1: bitwise     21.8 us    32.0 GB/s
+q8 sel 2560->256                  variant  2: bitwise     20.5 us    33.9 GB/s
+q8 sel 2560->256                  variant 10: bitwise     16.4 us    42.6 GB/s
+q8 sel 2560->256                  variant 11: bitwise     13.4 us    52.1 GB/s
+q8 sel 2560->256                  variant 12: bitwise     12.5 us    55.6 GB/s
+q8 sel 2560->256                  variant 13: bitwise     13.5 us    51.6 GB/s
+q8 sel 2560->256                  variant 14: bitwise     12.6 us    55.4 GB/s
+q8 sel 2560->256                  variant 15: bitwise     17.4 us    40.1 GB/s
+q8 sel 2560->256                  variant 16: bitwise     12.8 us    54.4 GB/s
+q8 sel 2560->256                  variant 17: bitwise     12.5 us    55.9 GB/s
+q8 sel 2560->256                  variant 18: bitwise     11.6 us    60.1 GB/s
+q8 sel 2560->256                  variant 19: bitwise     12.7 us    54.6 GB/s
+q8 sel 2560->256                  variant 20: bitwise      8.0 us    86.5 GB/s
+q8 sel 2560->256                  variant 21: bitwise      8.0 us    86.6 GB/s
+q8 sel 2560->256                  variant 22: bitwise     15.6 us    44.6 GB/s
+q8 sel 2560->256                  variant 23: bitwise     11.2 us    62.4 GB/s
+=== 4. QSA PROMPT SELECT (qsa_select_bench 131072 256 10) ===
+--- baseline (STRATA_SELECT_SIMT=0) ---
+top-k 3.577 -> 0.851 ms (4.2x), register top-k identical to the reference 256/256
+SKIP accuracy vs FP64 (score scale 263): warp kernel max err 3.22e-05, fast scorer max err 3.22e-05 (1.2e-07 of scale)
+fast scorer not available on this device: warp scorer 6.537 ms, top-k 0.851 ms (12% of the two)
+ctx 131072, 256 queries x 32769 blocks: scores 6.537 -> 6.537 ms (1.0x), top-k 3.577 ms; score rel diff mean 0 max 0; selections identical 256/256, cells differing 0.0000%
+--- STRATA_SELECT_SIMT=1 ---
+qsa select: FP32 tiled scorer (STRATA_SELECT_SIMT=1), tiles 32/64/32/4
+top-k 3.575 -> 0.852 ms (4.2x), register top-k identical to the reference 256/256
+PASS accuracy vs FP64 (score scale 263): warp kernel max err 3.22e-05, fast scorer max err 4.95e-05 (1.9e-07 of scale)
+ctx 131072, 256 queries x 32769 blocks: scores 6.505 -> 1.331 ms (4.9x), top-k 3.575 ms; score rel diff mean 1.3e-07 max 0.06; selections identical 256/256, cells differing 0.0000%
+--- STRATA_SELECT_SIMT=2 ---
+qsa select: FP32 tiled scorer (STRATA_SELECT_SIMT=2), tiles simt2 32x128 (#2071)
+top-k 3.583 -> 0.852 ms (4.2x), register top-k identical to the reference 256/256
+PASS accuracy vs FP64 (score scale 263): warp kernel max err 3.22e-05, fast scorer max err 4.95e-05 (1.9e-07 of scale)
+ctx 131072, 256 queries x 32769 blocks: scores 6.534 -> 1.251 ms (5.2x), top-k 3.583 ms; score rel diff mean 1.3e-07 max 0.06; selections identical 256/256, cells differing 0.0000%
+--- STRATA_SELECT_SIMT=3 (v_dot2_f32_f16) ---
+qsa select: MI50 gfx906 v_dot2_f32_f16 tiled scorer active (STRATA_SELECT_SIMT=3)
+top-k 3.565 -> 0.851 ms (4.2x), register top-k identical to the reference 256/256
+FAIL accuracy vs FP64 (score scale 263): warp kernel max err 3.22e-05, fast scorer max err 0.0173 (6.6e-05 of scale)
+ctx 131072, 256 queries x 32769 blocks: scores 6.530 -> 0.861 ms (7.6x), top-k 3.565 ms; score rel diff mean 0.0052 max 2.2e+03; selections identical 234/256, cells differing 0.0093%
+=== 5. QSA DECODE SELECT (qsa_select_bench QSA_BENCH_DECODE=1) ===
+--- decode ctx=131072 nq=1 baseline ---
+decode scores ctx 131072, 1 queries: 92.9 us (181 GB/s of pooled keys), hash 8669188d2cc3eb4b
+--- decode ctx=131072 nq=4 baseline ---
+decode scores ctx 131072, 4 queries: 189.1 us (89 GB/s of pooled keys), hash 0e7fa6199de60ce4
+--- decode ctx=131072 nq=8 baseline ---
+decode scores ctx 131072, 8 queries: 325.5 us (52 GB/s of pooled keys), hash 351f1b5c1b53dfba
+=== 6. NATIVE GROUPED MoE EXPERTS (native_grouped_parity --bench) ===
+--- baseline ---
+IQ2_XXS /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (76800 output floats written in all)
+IQ2_XXS /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ2_XXS /Q2_0      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+IQ2_XXS /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+IQ2_XXS /Q8_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ2_XXS /Q5_0      512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+IQ2_XXS /Q4_K      512 x  256  84 calls: bitwise equal to v1 (84992 output floats written in all)
+IQ2_XS  /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+IQ2_XS  /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (79872 output floats written in all)
+IQ2_XS  /Q2_0      512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+IQ2_XS  /Q5_1      512 x  256  84 calls: bitwise equal to v1 (79872 output floats written in all)
+IQ2_XS  /Q8_0      512 x  256  84 calls: bitwise equal to v1 (79360 output floats written in all)
+IQ2_XS  /Q5_0      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ2_XS  /Q4_K      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+IQ3_XXS /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+IQ3_XXS /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+IQ3_XXS /Q2_0      512 x  256  84 calls: bitwise equal to v1 (78848 output floats written in all)
+IQ3_XXS /Q5_1      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+IQ3_XXS /Q8_0      512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+IQ3_XXS /Q5_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+IQ3_XXS /Q4_K      512 x  256  84 calls: bitwise equal to v1 (86528 output floats written in all)
+IQ3_S   /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ3_S   /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (86528 output floats written in all)
+IQ3_S   /Q2_0      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ3_S   /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ3_S   /Q8_0      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+IQ3_S   /Q5_0      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ3_S   /Q4_K      512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+IQ2_S   /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ2_S   /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+IQ2_S   /Q2_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ2_S   /Q5_1      512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+IQ2_S   /Q8_0      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ2_S   /Q5_0      512 x  256  84 calls: bitwise equal to v1 (73216 output floats written in all)
+IQ2_S   /Q4_K      512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+IQ4_XS  /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+IQ4_XS  /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ4_XS  /Q2_0      512 x  256  84 calls: bitwise equal to v1 (85504 output floats written in all)
+IQ4_XS  /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ4_XS  /Q8_0      512 x  256  84 calls: bitwise equal to v1 (81408 output floats written in all)
+IQ4_XS  /Q5_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+IQ4_XS  /Q4_K      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ1_M   /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (79360 output floats written in all)
+IQ1_M   /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+IQ1_M   /Q2_0      512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+IQ1_M   /Q5_1      512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+IQ1_M   /Q8_0      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+IQ1_M   /Q5_0      512 x  256  84 calls: bitwise equal to v1 (78848 output floats written in all)
+IQ1_M   /Q4_K      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+Q2_0    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+Q2_0    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+Q2_0    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+Q2_0    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q2_0    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q2_0    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (76800 output floats written in all)
+Q2_0    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q4_K    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (78848 output floats written in all)
+Q4_K    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (72704 output floats written in all)
+Q4_K    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (73216 output floats written in all)
+Q4_K    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+Q4_K    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+Q4_K    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+Q4_K    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (71680 output floats written in all)
+Q5_K    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q5_K    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+Q5_K    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (74240 output floats written in all)
+Q5_K    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (79360 output floats written in all)
+Q5_K    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (75264 output floats written in all)
+Q5_K    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+Q5_K    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (76800 output floats written in all)
+Q6_K    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (79872 output floats written in all)
+Q6_K    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+Q6_K    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q6_K    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q6_K    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+Q6_K    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+Q6_K    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+Q8_0    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q8_0    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+Q8_0    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q8_0    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+Q8_0    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q8_0    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q8_0    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+Q2_0    /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (409600 output floats written in all)
+IQ3_S   /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (417280 output floats written in all)
+IQ1_M   /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (384000 output floats written in all)
+IQ1_M   /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (404480 output floats written in all)
+IQ1_M   /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (424960 output floats written in all)
+IQ1_M   /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (427520 output floats written in all)
+IQ2_XXS /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (353280 output floats written in all)
+IQ2_XXS /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (404480 output floats written in all)
+IQ2_XXS /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (376320 output floats written in all)
+IQ2_XXS /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (381440 output floats written in all)
+IQ2_XS  /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (419840 output floats written in all)
+IQ2_XS  /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (404480 output floats written in all)
+IQ2_XS  /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (358400 output floats written in all)
+IQ2_XS  /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (412160 output floats written in all)
+IQ2_S   /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (430080 output floats written in all)
+IQ2_S   /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (394240 output floats written in all)
+IQ2_S   /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (389120 output floats written in all)
+IQ2_S   /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (384000 output floats written in all)
+Q2_0    /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (371200 output floats written in all)
+Q2_0    /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (394240 output floats written in all)
+Q2_0    /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (355840 output floats written in all)
+Q2_0    /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (409600 output floats written in all)
+IQ3_XXS /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (373760 output floats written in all)
+IQ3_XXS /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (396800 output floats written in all)
+IQ3_XXS /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (407040 output floats written in all)
+IQ3_XXS /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (417280 output floats written in all)
+IQ4_XS  /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (394240 output floats written in all)
+IQ4_XS  /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (422400 output floats written in all)
+IQ4_XS  /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (424960 output floats written in all)
+IQ4_XS  /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (422400 output floats written in all)
+IQ3_S   /IQ4_XS   2560 x  768  84 calls: bitwise equal to v1 (371200 output floats written in all)
+
+--bench: microseconds per call, a window's 48 calls in a graph, each layer with its own experts (the
+weights stream from DRAM as in the engine); v1 / new (grid_groups): medians of 40 launches each,
+alternating, after 20 warm-up pairs - idle GPU assumed
+  no group (the PCIe call at pcie_frac 0)       13.83 /    13.82 us (grid_groups 4)
+  1 group of 2 entries (a PCIe call)            38.64 /    38.64 us (grid_groups 4)
+  28 groups, 40 entries (a VRAM call)          231.38 /   231.35 us (grid_groups 0)
+native_grouped_parity: 0 failures
+--- STRATA_KQ_EXPERT_GFX906=1 ---
+strata kq906_exp: MI50 gfx906 LDS-staged sdot4 MoE expert kernels active (STRATA_KQ_EXPERT_GFX906=1; Q4_K/Q5_K/Q6_K/IQ4_NL/Q8_0)
+IQ2_XXS /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (76800 output floats written in all)
+IQ2_XXS /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ2_XXS /Q2_0      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+IQ2_XXS /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+IQ2_XXS /Q8_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ2_XXS /Q5_0      512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+IQ2_XXS /Q4_K      512 x  256  84 calls: bitwise equal to v1 (84992 output floats written in all)
+IQ2_XS  /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+IQ2_XS  /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (79872 output floats written in all)
+IQ2_XS  /Q2_0      512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+IQ2_XS  /Q5_1      512 x  256  84 calls: bitwise equal to v1 (79872 output floats written in all)
+IQ2_XS  /Q8_0      512 x  256  84 calls: bitwise equal to v1 (79360 output floats written in all)
+IQ2_XS  /Q5_0      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ2_XS  /Q4_K      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+IQ3_XXS /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+IQ3_XXS /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+IQ3_XXS /Q2_0      512 x  256  84 calls: bitwise equal to v1 (78848 output floats written in all)
+IQ3_XXS /Q5_1      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+IQ3_XXS /Q8_0      512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+IQ3_XXS /Q5_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+IQ3_XXS /Q4_K      512 x  256  84 calls: bitwise equal to v1 (86528 output floats written in all)
+IQ3_S   /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ3_S   /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (86528 output floats written in all)
+IQ3_S   /Q2_0      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ3_S   /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ3_S   /Q8_0      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+IQ3_S   /Q5_0      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ3_S   /Q4_K      512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+IQ2_S   /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ2_S   /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+IQ2_S   /Q2_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ2_S   /Q5_1      512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+IQ2_S   /Q8_0      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ2_S   /Q5_0      512 x  256  84 calls: bitwise equal to v1 (73216 output floats written in all)
+IQ2_S   /Q4_K      512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+IQ4_XS  /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+IQ4_XS  /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ4_XS  /Q2_0      512 x  256  84 calls: bitwise equal to v1 (85504 output floats written in all)
+IQ4_XS  /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ4_XS  /Q8_0      512 x  256  84 calls: bitwise equal to v1 (81408 output floats written in all)
+IQ4_XS  /Q5_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+IQ4_XS  /Q4_K      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ1_M   /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (79360 output floats written in all)
+IQ1_M   /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+IQ1_M   /Q2_0      512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+IQ1_M   /Q5_1      512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+IQ1_M   /Q8_0      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+IQ1_M   /Q5_0      512 x  256  84 calls: bitwise equal to v1 (78848 output floats written in all)
+IQ1_M   /Q4_K      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+Q2_0    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+Q2_0    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+Q2_0    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+Q2_0    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q2_0    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q2_0    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (76800 output floats written in all)
+Q2_0    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q4_K    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (78848 output floats written in all)
+Q4_K    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (72704 output floats written in all)
+Q4_K    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (73216 output floats written in all)
+Q4_K    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+Q4_K    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+Q4_K    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+Q4_K    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (71680 output floats written in all)
+Q5_K    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q5_K    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+Q5_K    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (74240 output floats written in all)
+Q5_K    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (79360 output floats written in all)
+Q5_K    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (75264 output floats written in all)
+Q5_K    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+Q5_K    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (76800 output floats written in all)
+Q6_K    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (79872 output floats written in all)
+Q6_K    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+Q6_K    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q6_K    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q6_K    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+Q6_K    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+Q6_K    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+Q8_0    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q8_0    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+Q8_0    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q8_0    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+Q8_0    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q8_0    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q8_0    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+Q2_0    /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (409600 output floats written in all)
+IQ3_S   /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (417280 output floats written in all)
+IQ1_M   /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (384000 output floats written in all)
+IQ1_M   /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (404480 output floats written in all)
+IQ1_M   /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (424960 output floats written in all)
+IQ1_M   /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (427520 output floats written in all)
+IQ2_XXS /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (353280 output floats written in all)
+IQ2_XXS /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (404480 output floats written in all)
+IQ2_XXS /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (376320 output floats written in all)
+IQ2_XXS /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (381440 output floats written in all)
+IQ2_XS  /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (419840 output floats written in all)
+IQ2_XS  /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (404480 output floats written in all)
+IQ2_XS  /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (358400 output floats written in all)
+IQ2_XS  /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (412160 output floats written in all)
+IQ2_S   /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (430080 output floats written in all)
+IQ2_S   /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (394240 output floats written in all)
+IQ2_S   /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (389120 output floats written in all)
+IQ2_S   /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (384000 output floats written in all)
+Q2_0    /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (371200 output floats written in all)
+Q2_0    /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (394240 output floats written in all)
+Q2_0    /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (355840 output floats written in all)
+Q2_0    /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (409600 output floats written in all)
+IQ3_XXS /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (373760 output floats written in all)
+IQ3_XXS /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (396800 output floats written in all)
+IQ3_XXS /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (407040 output floats written in all)
+IQ3_XXS /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (417280 output floats written in all)
+IQ4_XS  /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (394240 output floats written in all)
+IQ4_XS  /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (422400 output floats written in all)
+IQ4_XS  /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (424960 output floats written in all)
+IQ4_XS  /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (422400 output floats written in all)
+IQ3_S   /IQ4_XS   2560 x  768  84 calls: bitwise equal to v1 (371200 output floats written in all)
+
+--bench: microseconds per call, a window's 48 calls in a graph, each layer with its own experts (the
+weights stream from DRAM as in the engine); v1 / new (grid_groups): medians of 40 launches each,
+alternating, after 20 warm-up pairs - idle GPU assumed
+  no group (the PCIe call at pcie_frac 0)       13.82 /    13.83 us (grid_groups 4)
+  1 group of 2 entries (a PCIe call)            38.45 /    38.46 us (grid_groups 4)
+  28 groups, 40 entries (a VRAM call)          231.33 /   231.34 us (grid_groups 0)
+native_grouped_parity: 0 failures
+--- STRATA_EXP_MODE=8 ---
+IQ2_XXS /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (76800 output floats written in all)
+IQ2_XXS /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ2_XXS /Q2_0      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+IQ2_XXS /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+IQ2_XXS /Q8_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ2_XXS /Q5_0      512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+IQ2_XXS /Q4_K      512 x  256  84 calls: bitwise equal to v1 (84992 output floats written in all)
+IQ2_XS  /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+IQ2_XS  /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (79872 output floats written in all)
+IQ2_XS  /Q2_0      512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+IQ2_XS  /Q5_1      512 x  256  84 calls: bitwise equal to v1 (79872 output floats written in all)
+IQ2_XS  /Q8_0      512 x  256  84 calls: bitwise equal to v1 (79360 output floats written in all)
+IQ2_XS  /Q5_0      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ2_XS  /Q4_K      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+IQ3_XXS /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+IQ3_XXS /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+IQ3_XXS /Q2_0      512 x  256  84 calls: bitwise equal to v1 (78848 output floats written in all)
+IQ3_XXS /Q5_1      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+IQ3_XXS /Q8_0      512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+IQ3_XXS /Q5_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+IQ3_XXS /Q4_K      512 x  256  84 calls: bitwise equal to v1 (86528 output floats written in all)
+IQ3_S   /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ3_S   /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (86528 output floats written in all)
+IQ3_S   /Q2_0      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ3_S   /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ3_S   /Q8_0      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+IQ3_S   /Q5_0      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ3_S   /Q4_K      512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+IQ2_S   /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ2_S   /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+IQ2_S   /Q2_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ2_S   /Q5_1      512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+IQ2_S   /Q8_0      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+IQ2_S   /Q5_0      512 x  256  84 calls: bitwise equal to v1 (73216 output floats written in all)
+IQ2_S   /Q4_K      512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+IQ4_XS  /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+IQ4_XS  /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ4_XS  /Q2_0      512 x  256  84 calls: bitwise equal to v1 (85504 output floats written in all)
+IQ4_XS  /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+IQ4_XS  /Q8_0      512 x  256  84 calls: bitwise equal to v1 (81408 output floats written in all)
+IQ4_XS  /Q5_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+IQ4_XS  /Q4_K      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+IQ1_M   /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (79360 output floats written in all)
+IQ1_M   /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+IQ1_M   /Q2_0      512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+IQ1_M   /Q5_1      512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+IQ1_M   /Q8_0      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+IQ1_M   /Q5_0      512 x  256  84 calls: bitwise equal to v1 (78848 output floats written in all)
+IQ1_M   /Q4_K      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+Q2_0    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+Q2_0    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+Q2_0    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (80384 output floats written in all)
+Q2_0    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q2_0    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q2_0    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (76800 output floats written in all)
+Q2_0    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q4_K    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (78848 output floats written in all)
+Q4_K    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (72704 output floats written in all)
+Q4_K    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (73216 output floats written in all)
+Q4_K    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (81920 output floats written in all)
+Q4_K    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (82944 output floats written in all)
+Q4_K    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+Q4_K    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (71680 output floats written in all)
+Q5_K    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q5_K    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (76288 output floats written in all)
+Q5_K    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (74240 output floats written in all)
+Q5_K    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (79360 output floats written in all)
+Q5_K    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (75264 output floats written in all)
+Q5_K    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (84480 output floats written in all)
+Q5_K    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (76800 output floats written in all)
+Q6_K    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (79872 output floats written in all)
+Q6_K    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+Q6_K    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q6_K    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q6_K    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (77312 output floats written in all)
+Q6_K    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (78336 output floats written in all)
+Q6_K    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (77824 output floats written in all)
+Q8_0    /IQ4_NL    512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q8_0    /IQ4_XS    512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+Q8_0    /Q2_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q8_0    /Q5_1      512 x  256  84 calls: bitwise equal to v1 (83456 output floats written in all)
+Q8_0    /Q8_0      512 x  256  84 calls: bitwise equal to v1 (82432 output floats written in all)
+Q8_0    /Q5_0      512 x  256  84 calls: bitwise equal to v1 (80896 output floats written in all)
+Q8_0    /Q4_K      512 x  256  84 calls: bitwise equal to v1 (83968 output floats written in all)
+Q2_0    /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (409600 output floats written in all)
+IQ3_S   /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (417280 output floats written in all)
+IQ1_M   /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (384000 output floats written in all)
+IQ1_M   /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (404480 output floats written in all)
+IQ1_M   /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (424960 output floats written in all)
+IQ1_M   /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (427520 output floats written in all)
+IQ2_XXS /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (353280 output floats written in all)
+IQ2_XXS /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (404480 output floats written in all)
+IQ2_XXS /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (376320 output floats written in all)
+IQ2_XXS /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (381440 output floats written in all)
+IQ2_XS  /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (419840 output floats written in all)
+IQ2_XS  /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (404480 output floats written in all)
+IQ2_XS  /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (358400 output floats written in all)
+IQ2_XS  /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (412160 output floats written in all)
+IQ2_S   /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (430080 output floats written in all)
+IQ2_S   /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (394240 output floats written in all)
+IQ2_S   /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (389120 output floats written in all)
+IQ2_S   /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (384000 output floats written in all)
+Q2_0    /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (371200 output floats written in all)
+Q2_0    /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (394240 output floats written in all)
+Q2_0    /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (355840 output floats written in all)
+Q2_0    /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (409600 output floats written in all)
+IQ3_XXS /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (373760 output floats written in all)
+IQ3_XXS /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (396800 output floats written in all)
+IQ3_XXS /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (407040 output floats written in all)
+IQ3_XXS /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (417280 output floats written in all)
+IQ4_XS  /Q2_0     2560 x  640  84 calls: bitwise equal to v1 (394240 output floats written in all)
+IQ4_XS  /IQ4_NL   2560 x  640  84 calls: bitwise equal to v1 (422400 output floats written in all)
+IQ4_XS  /Q5_0     2560 x  640  84 calls: bitwise equal to v1 (424960 output floats written in all)
+IQ4_XS  /Q8_0     2560 x  640  84 calls: bitwise equal to v1 (422400 output floats written in all)
+IQ3_S   /IQ4_XS   2560 x  768  84 calls: bitwise equal to v1 (371200 output floats written in all)
+
+--bench: microseconds per call, a window's 48 calls in a graph, each layer with its own experts (the
+weights stream from DRAM as in the engine); v1 / new (grid_groups): medians of 40 launches each,
+alternating, after 20 warm-up pairs - idle GPU assumed
+  no group (the PCIe call at pcie_frac 0)       10.01 /    10.02 us (grid_groups 4)
+  1 group of 2 entries (a PCIe call)            33.96 /    33.97 us (grid_groups 4)
+  28 groups, 40 entries (a VRAM call)          190.56 /   190.56 us (grid_groups 0)
+native_grouped_parity: 0 failures
+=== DONE ===

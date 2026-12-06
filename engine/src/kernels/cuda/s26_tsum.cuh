@@ -21,6 +21,9 @@ __device__ __forceinline__ float xmov(float v) {
     if constexpr (O == 16) return xmov16(v);
     else return __int_as_float(__builtin_amdgcn_update_dpp(0, __float_as_int(v), 0x160 + O, 0xf, 0xf, false));
 }
+#elif defined(STRATA_HIP_GFX906) || defined(__gfx906__)
+template <int O>
+__device__ __forceinline__ float xmov(float v) { return strata_xor_f32<O>(v); }
 #else
 template <int O>
 __device__ __forceinline__ float xmov(float v) { return __shfl_xor_sync(0xffffffffu, v, O); }

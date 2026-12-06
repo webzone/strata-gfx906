@@ -186,6 +186,12 @@ template <typename Kernel>
 inline hipError_t cudaFuncSetAttribute(Kernel kernel, hipFuncAttribute attribute, int value) {
     return hipFuncSetAttribute(reinterpret_cast<const void*>(kernel), attribute, value);
 }
+template <typename Kernel>
+inline hipError_t cudaOccupancyMaxActiveBlocksPerMultiprocessor(int* numBlocks, Kernel kernel, int blockSize,
+                                                                size_t dynamicSMemSize) {
+    return hipOccupancyMaxActiveBlocksPerMultiprocessor(numBlocks, reinterpret_cast<const void*>(kernel), blockSize,
+                                                        dynamicSMemSize);
+}
 #define cudaMemcpyToSymbol(sym, src, ...) hipMemcpyToSymbol(HIP_SYMBOL(sym), src, __VA_ARGS__)
 #define cudaMemcpyFromSymbol(dst, sym, ...) hipMemcpyFromSymbol(dst, HIP_SYMBOL(sym), __VA_ARGS__)
 
@@ -214,6 +220,11 @@ inline hipError_t cudaInitDevice(int device, unsigned int device_flags, unsigned
 // ---- device side -----------------------------------------------------------------------------------------
 #if defined(__HIP_DEVICE_COMPILE__) || defined(__HIPCC__)
 
+#if defined(STRATA_GFX906_NO_DPP) && !defined(GFX906_KIT_NO_DPP)
+#define GFX906_KIT_NO_DPP 1
+#endif
+#include "../../../gfx906_kit/gfx906_primitives.h"
+
 // Logical 32-lane warps (see the header comment).  The width argument, when given, wins.
 #define __shfl_sync(mask, var, lane, ...) __shfl(var, lane, STRATA_SHFL_W(__VA_ARGS__))
 #define __shfl_up_sync(mask, var, delta, ...) __shfl_up(var, delta, STRATA_SHFL_W(__VA_ARGS__))
@@ -228,8 +239,7 @@ inline hipError_t cudaInitDevice(int device, unsigned int device_flags, unsigned
 #define __any_sync(mask, pred) __any(pred)
 
 static __device__ __forceinline__ unsigned int strata_ballot32(int pred) {
-    const unsigned long long b = __ballot(pred);
-    return (unsigned int) (b >> (__lane_id() & 32u));
+    return gfx906::ballot32(pred);
 }
 #define __ballot_sync(mask, pred) strata_ballot32(pred)
 #define __activemask() ((unsigned int) (__ballot(1) >> (__lane_id() & 32u)))
@@ -250,15 +260,9 @@ static __device__ __forceinline__ void strata_nanosleep(unsigned int ns) {
 #define __nanosleep(ns) strata_nanosleep(ns)
 #define __trap() __builtin_trap()
 
-// __dp4a(a, b, c): signed 8-bit dot product plus accumulator; gfx906 has v_dot4_i32_i8.
+// __dp4a(a, b, c): signed 8-bit dot product plus accumulator; gfx906 has v_dot4_i32_i8 (via gfx906_kit).
 static __device__ __forceinline__ int strata_dp4a(int a, int b, int c) {
-#if defined(__gfx906__) || defined(__gfx908__) || defined(__gfx90a__) || defined(__gfx942__) || defined(__GFX11__) || defined(__GFX12__)
-    return __builtin_amdgcn_sdot4(a, b, c, false);
-#else
-    const int8_t* va = reinterpret_cast<const int8_t*>(&a);
-    const int8_t* vb = reinterpret_cast<const int8_t*>(&b);
-    return c + va[0] * vb[0] + va[1] * vb[1] + va[2] * vb[2] + va[3] * vb[3];
-#endif
+    return gfx906::sdot4(a, b, c);
 }
 static __device__ __forceinline__ unsigned int strata_dp4a(unsigned int a, unsigned int b, unsigned int c) {
     const uint8_t* va = reinterpret_cast<const uint8_t*>(&a);
@@ -317,14 +321,30 @@ static __device__ __forceinline__ float strata_fsub_rn(float a, float b) {
 #define __fsub_rn(a, b) strata_fsub_rn((a), (b))
 
 
-// __byte_perm(x, y, s): HIP's own version builds an 8-byte array and indexes it - the array lands in SCRATCH
-// memory, and every IQ4 codebook lookup went through it (a 0.9 MB IQ4_NL GEMV took 290 us, ~3 GB/s).  gfx906 has
-// v_perm_b32, which selects bytes of {src0:src1} (src1 low) by byte selectors 0-7: the same operation, one
-// instruction.  CUDA reads the low 3 bits of each of the four low selector nibbles.
+// __byte_perm(x, y, s) and MI50 (gfx906) primitives: delegated to Layer-1 portable gfx906_kit/gfx906_primitives.h.
 static __device__ __forceinline__ unsigned int strata_byte_perm(unsigned int x, unsigned int y, unsigned int s) {
-    const unsigned int sel = (s & 0x7u) | ((s & 0x70u) << 4) | ((s & 0x700u) << 8) | ((s & 0x7000u) << 12);
-    return __builtin_amdgcn_perm(y, x, sel);
+    return gfx906::byte_perm(x, y, s);
 }
 #define __byte_perm(x, y, s) strata_byte_perm((unsigned int) (x), (unsigned int) (y), (unsigned int) (s))
+
+typedef gfx906::f16x2 strata_f16x2;
+static __device__ __forceinline__ float strata_fdot2(unsigned int a, unsigned int b, float c) {
+    return gfx906::fdot2(a, b, c);
+}
+static __device__ __forceinline__ float strata_fdot2_h2(__half2 a, __half2 b, float c) {
+    return gfx906::fdot2_h2(a, b, c);
+}
+static __device__ __forceinline__ unsigned int strata_alignbyte(unsigned int hi, unsigned int lo,
+                                                                unsigned int byte_ofs) {
+    return gfx906::alignbyte(hi, lo, byte_ofs);
+}
+template <int O>
+static __device__ __forceinline__ int strata_xor_i32(int v) {
+    return gfx906::xor_i32<O>(v);
+}
+template <int O>
+static __device__ __forceinline__ float strata_xor_f32(float v) {
+    return gfx906::xor_f32<O>(v);
+}
 
 #endif  // device side

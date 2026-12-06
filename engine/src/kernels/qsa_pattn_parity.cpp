@@ -17,6 +17,7 @@
 // junk before each call, so a read of a block that was not written shows up as a difference.
 //
 //   qsa_pattn_parity [--device N]     exit 0: every case is bit-identical; 77: no GPU or a build without the kernels
+#include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/qsa.hpp"
 #include "strata/kernels/qsa_decode_attn.hpp"
 #include "strata/kernels/qsa_pattn.hpp"
@@ -222,7 +223,13 @@ int main(int argc, char** argv) {
     ck(cudaSetDevice(device), "cudaSetDevice");
     cudaDeviceProp prop{};
     ck(cudaGetDeviceProperties(&prop, device), "cudaGetDeviceProperties");
+#if defined(STRATA_HIP_GFX906)
+    const char* pg = std::getenv("STRATA_PATTN_GFX906");
+    if (pg == nullptr) pg = std::getenv("STRATA_PATTN_SM60");
+    const bool on_pascal = k::gfx_arch_is_gfx906(prop.gcnArchName) && pg != nullptr && std::atoi(pg) > 0;
+#else
     const bool on_pascal = prop.major == 6;
+#endif
     std::printf("qsa_pattn_parity on device %d (%s, %d.%d)%s\n", device, prop.name, prop.major, prop.minor,
                 on_pascal ? ": the checked entry and the production path are compared too" : "");
 

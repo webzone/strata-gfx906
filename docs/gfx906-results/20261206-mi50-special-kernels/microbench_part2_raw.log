@@ -1,0 +1,234 @@
+=== A. B6 DENSE K-QUANT / IQ4 MMVQ (b6_mmvq_bench 60 0) ===
+--- baseline ---
+
+=== device 0: AMD Instinct MI60 / MI50 (sm_90, L2 8192 KB), 60 reps, median ms per call, B = rows mode 1 ===
+case               cols      A ms      B ms   A +col   B +col  bitwise B=A, A=1col, B=1col
+gdn qkv Q6_K          1    0.0531    0.0494   0.0000   0.0000  ok ok ok
+gdn qkv Q6_K          2    0.0626    0.0627   0.0094   0.0133  ok ok ok
+gdn qkv Q6_K          3    0.0806    0.0808   0.0138   0.0157  ok ok ok
+gdn qkv Q6_K          4    0.0974    0.0976   0.0148   0.0161  ok ok ok
+gdn qkv Q6_K          5    0.1213    0.1216   0.0170   0.0180  ok ok ok
+gdn qkv Q6_K          8    0.1803    0.1806   0.0182   0.0187  ok ok ok
+gdn qkv Q4_K          1    0.0453    0.0446   0.0000   0.0000  ok ok ok
+gdn qkv Q4_K          2    0.0515    0.0514   0.0062   0.0067  ok ok ok
+gdn qkv Q4_K          3    0.0710    0.0710   0.0129   0.0132  ok ok ok
+gdn qkv Q4_K          4    0.0845    0.0845   0.0131   0.0133  ok ok ok
+gdn qkv Q4_K          5    0.1099    0.1099   0.0162   0.0163  ok ok ok
+gdn qkv Q4_K          8    0.1488    0.1522   0.0148   0.0154  ok ok ok
+gdn qkv Q5_K          1    0.0491    0.0488   0.0000   0.0000  ok ok ok
+gdn qkv Q5_K          2    0.0598    0.0598   0.0107   0.0110  ok ok ok
+gdn qkv Q5_K          3    0.0776    0.0774   0.0142   0.0143  ok ok ok
+gdn qkv Q5_K          4    0.0997    0.0997   0.0169   0.0170  ok ok ok
+gdn qkv Q5_K          5    0.1099    0.1101   0.0152   0.0153  ok ok ok
+gdn qkv Q5_K          8    0.1616    0.1618   0.0161   0.0161  ok ok ok
+gdn qkv IQ4_XS        1    0.0488    0.0466   0.0000   0.0000  ok ok ok
+gdn qkv IQ4_XS        2    0.0557    0.0558   0.0069   0.0093  ok ok ok
+gdn qkv IQ4_XS        3    0.0659    0.0659   0.0086   0.0097  ok ok ok
+gdn qkv IQ4_XS        4    0.0949    0.0949   0.0154   0.0161  ok ok ok
+gdn qkv IQ4_XS        5    0.0981    0.0981   0.0123   0.0129  ok ok ok
+gdn qkv IQ4_XS        8    0.1525    0.1526   0.0148   0.0152  ok ok ok
+gdn gate Q6_K         1    0.0368    0.0357   0.0000   0.0000  ok ok ok
+gdn gate Q6_K         2    0.0760    0.0758   0.0392   0.0402  ok ok ok
+gdn gate Q6_K         3    0.0522    0.0523   0.0077   0.0083  ok ok ok
+gdn gate Q6_K         4    0.0626    0.0626   0.0086   0.0090  ok ok ok
+gdn gate Q6_K         5    0.0786    0.0786   0.0104   0.0107  ok ok ok
+gdn gate Q6_K         8    0.1176    0.1178   0.0115   0.0117  ok ok ok
+gdn out Q6_K          1    0.0384    0.0366   0.0000   0.0000  ok ok ok
+gdn out Q6_K          2    0.0483    0.0483   0.0099   0.0117  ok ok ok
+gdn out Q6_K          3    0.0560    0.0558   0.0088   0.0096  ok ok ok
+gdn out Q6_K          4    0.0675    0.0677   0.0097   0.0103  ok ok ok
+gdn out Q6_K          5    0.0798    0.0798   0.0104   0.0108  ok ok ok
+gdn out Q6_K          8    0.1387    0.1387   0.0143   0.0146  ok ok ok
+gdn out IQ4_XS        1    0.0306    0.0283   0.0000   0.0000  ok ok ok
+gdn out IQ4_XS        2    0.0362    0.0333   0.0056   0.0050  ok ok ok
+gdn out IQ4_XS        3    0.0326    0.0326   0.0010   0.0022  ok ok ok
+gdn out IQ4_XS        4    0.0491    0.0493   0.0062   0.0070  ok ok ok
+gdn out IQ4_XS        5    0.0506    0.0507   0.0050   0.0056  ok ok ok
+gdn out IQ4_XS        8    0.0736    0.0736   0.0061   0.0065  ok ok ok
+gdn out Q4_K          1    0.0286    0.0277   0.0000   0.0000  ok ok ok
+gdn out Q4_K          2    0.0334    0.0296   0.0048   0.0019  ok ok ok
+gdn out Q4_K          3    0.0397    0.0398   0.0055   0.0061  ok ok ok
+gdn out Q4_K          4    0.0467    0.0467   0.0060   0.0063  ok ok ok
+gdn out Q4_K          5    0.0630    0.0630   0.0086   0.0088  ok ok ok
+gdn out Q4_K          8    0.0872    0.0874   0.0084   0.0085  ok ok ok
+qsa q IQ4_XS          1    0.0539    0.0507   0.0000   0.0000  ok ok ok
+qsa q IQ4_XS          2    0.0643    0.0643   0.0104   0.0136  ok ok ok
+qsa q IQ4_XS          3    0.0765    0.0765   0.0113   0.0129  ok ok ok
+qsa q IQ4_XS          4    0.1126    0.1125   0.0196   0.0206  ok ok ok
+qsa q IQ4_XS          5    0.1142    0.1142   0.0151   0.0159  ok ok ok
+qsa q IQ4_XS          8    0.1782    0.1782   0.0178   0.0182  ok ok ok
+qsa q Q6_K            1    0.0619    0.0547   0.0000   0.0000  ok ok ok
+qsa q Q6_K            2    0.0726    0.0731   0.0107   0.0184  ok ok ok
+qsa q Q6_K            3    0.0944    0.0944   0.0162   0.0198  ok ok ok
+qsa q Q6_K            4    0.1147    0.1205   0.0176   0.0219  ok ok ok
+qsa q Q6_K            5    0.1494    0.1470   0.0219   0.0231  ok ok ok
+qsa q Q6_K            8    0.2134    0.2131   0.0216   0.0226  ok ok ok
+shexp up IQ3_S        1    0.0150    0.0142   0.0000   0.0000  ok ok ok
+shexp up IQ3_S        2    0.0157    0.0155   0.0006   0.0013  ok ok ok
+shexp up IQ3_S        3    0.0170    0.0170   0.0010   0.0014  ok ok ok
+shexp up IQ3_S        4    0.0179    0.0186   0.0010   0.0014  ok ok ok
+shexp up IQ3_S        5    0.0203    0.0203   0.0013   0.0015  ok ok ok
+shexp up IQ3_S        8    0.0266    0.0266   0.0016   0.0018  ok ok ok
+shexp gate Q4_K       1    0.0112    0.0107   0.0000   0.0000  ok ok ok
+shexp gate Q4_K       2    0.0114    0.0114   0.0002   0.0006  ok ok ok
+shexp gate Q4_K       3    0.0144    0.0144   0.0016   0.0018  ok ok ok
+shexp gate Q4_K       4    0.0166    0.0166   0.0018   0.0020  ok ok ok
+shexp gate Q4_K       5    0.0186    0.0182   0.0018   0.0019  ok ok ok
+shexp gate Q4_K       8    0.0227    0.0227   0.0016   0.0017  ok ok ok
+shexp down IQ4_NL     1    0.0115    0.0106   0.0000   0.0000  ok ok ok
+shexp down IQ4_NL     2    0.0125    0.0125   0.0010   0.0019  ok ok ok
+shexp down IQ4_NL     3    0.0146    0.0147   0.0015   0.0021  ok ok ok
+shexp down IQ4_NL     4    0.0171    0.0168   0.0019   0.0021  ok ok ok
+shexp down IQ4_NL     5    0.0195    0.0194   0.0020   0.0022  ok ok ok
+shexp down IQ4_NL     8    0.0272    0.0280   0.0022   0.0025  ok ok ok
+router BF16           1    0.0571    0.0531   0.0000   0.0000  ok ok ok
+router BF16           2    0.0501    0.0501  -0.0070  -0.0030  ok ok ok
+router BF16           3    0.0501    0.0499  -0.0035  -0.0016  ok ok ok
+router BF16           4    0.0224    0.0224  -0.0116  -0.0102  ok ok ok
+router BF16           5    0.0243    0.0243  -0.0082  -0.0072  ok ok ok
+router BF16           8    0.0600    0.0600   0.0004   0.0010  ok ok ok
+head Q5_K             1    0.9325    0.9547   0.0000   0.0000  ok ok ok
+head Q5_K             2    1.3395    1.3403   0.4070   0.3856  ok ok ok
+head Q5_K             3    1.7461    1.7453   0.4068   0.3953  ok ok ok
+head Q5_K             4    2.3045    2.3045   0.4573   0.4499  ok ok ok
+head Q5_K             5    2.5421    2.5408   0.4024   0.3965  ok ok ok
+head Q5_K             8    3.7291    3.7334   0.3995   0.3970  ok ok ok
+
+b6_mmvq_bench: ok (0 case/width comparisons failed)
+--- STRATA_KQ_DENSE_GFX906=1 ---
+
+=== device 0: AMD Instinct MI60 / MI50 (sm_90, L2 8192 KB), 60 reps, median ms per call, B = rows mode 1 ===
+case               cols      A ms      B ms   A +col   B +col  bitwise B=A, A=1col, B=1col
+strata kq906: MI50 gfx906 LDS-staged sdot4 dense MMVQ active (STRATA_KQ_DENSE_GFX906=1; Q8_0/Q4_0/IQ4_NL/Q4_K/Q5_K/Q6_K/IQ4_XS)
+gdn qkv Q6_K          1    0.0813    0.0770   0.0000   0.0000  ok ok ok
+gdn qkv Q6_K          2    0.0706    0.0706  -0.0107  -0.0064  ok ok ok
+gdn qkv Q6_K          3    0.0930    0.0928   0.0058   0.0079  ok ok ok
+gdn qkv Q6_K          4    0.1246    0.1243   0.0145   0.0158  ok ok ok
+gdn qkv Q6_K          5    0.1387    0.1382   0.0144   0.0153  ok ok ok
+gdn qkv Q6_K          8    0.2117    0.2117   0.0186   0.0192  ok ok ok
+gdn qkv Q4_K          1    0.0434    0.0411   0.0000   0.0000  ok ok ok
+gdn qkv Q4_K          2    0.0510    0.0510   0.0077   0.0099  ok ok ok
+gdn qkv Q4_K          3    0.0699    0.0699   0.0133   0.0144  ok ok ok
+gdn qkv Q4_K          4    0.1010    0.1008   0.0192   0.0199  ok ok ok
+gdn qkv Q4_K          5    0.1099    0.1099   0.0166   0.0172  ok ok ok
+gdn qkv Q4_K          8    0.1848    0.1851   0.0202   0.0206  ok ok ok
+gdn qkv Q5_K          1    0.0531    0.0518   0.0000   0.0000  ok ok ok
+gdn qkv Q5_K          2    0.0544    0.0544   0.0013   0.0026  ok ok ok
+gdn qkv Q5_K          3    0.0728    0.0731   0.0098   0.0106  ok ok ok
+gdn qkv Q5_K          4    0.0966    0.0966   0.0145   0.0149  ok ok ok
+gdn qkv Q5_K          5    0.1166    0.1166   0.0159   0.0162  ok ok ok
+gdn qkv Q5_K          8    0.1933    0.1941   0.0200   0.0203  ok ok ok
+gdn qkv IQ4_XS        1    0.0483    0.0477   0.0000   0.0000  ok ok ok
+gdn qkv IQ4_XS        2    0.0582    0.0582   0.0099   0.0106  ok ok ok
+gdn qkv IQ4_XS        3    0.0706    0.0706   0.0111   0.0114  ok ok ok
+gdn qkv IQ4_XS        4    0.0901    0.0902   0.0139   0.0142  ok ok ok
+gdn qkv IQ4_XS        5    0.1291    0.1291   0.0202   0.0204  ok ok ok
+gdn qkv IQ4_XS        8    0.1838    0.1838   0.0194   0.0195  ok ok ok
+gdn gate Q6_K         1    0.0590    0.0565   0.0000   0.0000  ok ok ok
+gdn gate Q6_K         2    0.0507    0.0509  -0.0083  -0.0056  ok ok ok
+gdn gate Q6_K         3    0.0699    0.0699   0.0054   0.0067  ok ok ok
+gdn gate Q6_K         4    0.0874    0.0874   0.0094   0.0103  ok ok ok
+gdn gate Q6_K         5    0.0971    0.0970   0.0095   0.0101  ok ok ok
+gdn gate Q6_K         8    0.1480    0.1478   0.0127   0.0131  ok ok ok
+gdn out Q6_K          1    0.0507    0.0483   0.0000   0.0000  ok ok ok
+gdn out Q6_K          2    0.0486    0.0486  -0.0021   0.0003  ok ok ok
+gdn out Q6_K          3    0.0661    0.0662   0.0077   0.0090  ok ok ok
+gdn out Q6_K          4    0.0890    0.0888   0.0127   0.0135  ok ok ok
+gdn out Q6_K          5    0.1000    0.0998   0.0123   0.0129  ok ok ok
+gdn out Q6_K          8    0.1616    0.1618   0.0158   0.0162  ok ok ok
+gdn out IQ4_XS        1    0.0320    0.0307   0.0000   0.0000  ok ok ok
+gdn out IQ4_XS        2    0.0448    0.0426   0.0128   0.0118  ok ok ok
+gdn out IQ4_XS        3    0.0549    0.0549   0.0114   0.0121  ok ok ok
+gdn out IQ4_XS        4    0.0694    0.0694   0.0125   0.0129  ok ok ok
+gdn out IQ4_XS        5    0.0925    0.0925   0.0151   0.0154  ok ok ok
+gdn out IQ4_XS        8    0.1448    0.1446   0.0161   0.0163  ok ok ok
+gdn out Q4_K          1    0.0318    0.0304   0.0000   0.0000  ok ok ok
+gdn out Q4_K          2    0.0437    0.0411   0.0118   0.0107  ok ok ok
+gdn out Q4_K          3    0.0562    0.0562   0.0122   0.0129  ok ok ok
+gdn out Q4_K          4    0.0770    0.0770   0.0150   0.0155  ok ok ok
+gdn out Q4_K          5    0.0922    0.0922   0.0151   0.0154  ok ok ok
+gdn out Q4_K          8    0.1506    0.1506   0.0170   0.0172  ok ok ok
+qsa q IQ4_XS          1    0.0560    0.0530   0.0000   0.0000  ok ok ok
+qsa q IQ4_XS          2    0.0654    0.0653   0.0094   0.0123  ok ok ok
+qsa q IQ4_XS          3    0.0800    0.0800   0.0120   0.0135  ok ok ok
+qsa q IQ4_XS          4    0.1037    0.1037   0.0159   0.0169  ok ok ok
+qsa q IQ4_XS          5    0.1477    0.1480   0.0229   0.0238  ok ok ok
+qsa q IQ4_XS          8    0.2123    0.2123   0.0223   0.0228  ok ok ok
+qsa q Q6_K            1    0.0960    0.0888   0.0000   0.0000  ok ok ok
+qsa q Q6_K            2    0.0810    0.0810  -0.0150  -0.0078  ok ok ok
+qsa q Q6_K            3    0.1053    0.1054   0.0046   0.0083  ok ok ok
+qsa q Q6_K            4    0.1440    0.1440   0.0160   0.0184  ok ok ok
+qsa q Q6_K            5    0.1594    0.1597   0.0158   0.0177  ok ok ok
+qsa q Q6_K            8    0.2448    0.2448   0.0213   0.0223  ok ok ok
+shexp up IQ3_S        1    0.0158    0.0144   0.0000   0.0000  ok ok ok
+shexp up IQ3_S        2    0.0158    0.0158   0.0000   0.0014  ok ok ok
+shexp up IQ3_S        3    0.0168    0.0168   0.0005   0.0012  ok ok ok
+shexp up IQ3_S        4    0.0184    0.0184   0.0009   0.0013  ok ok ok
+shexp up IQ3_S        5    0.0203    0.0203   0.0011   0.0015  ok ok ok
+shexp up IQ3_S        8    0.0266    0.0266   0.0015   0.0017  ok ok ok
+shexp gate Q4_K       1    0.0131    0.0122   0.0000   0.0000  ok ok ok
+shexp gate Q4_K       2    0.0158    0.0158   0.0027   0.0037  ok ok ok
+shexp gate Q4_K       3    0.0195    0.0194   0.0032   0.0036  ok ok ok
+shexp gate Q4_K       4    0.0230    0.0234   0.0033   0.0037  ok ok ok
+shexp gate Q4_K       5    0.0269    0.0269   0.0034   0.0037  ok ok ok
+shexp gate Q4_K       8    0.0374    0.0374   0.0035   0.0036  ok ok ok
+shexp down IQ4_NL     1    0.0123    0.0114   0.0000   0.0000  ok ok ok
+shexp down IQ4_NL     2    0.0115    0.0115  -0.0008   0.0002  ok ok ok
+shexp down IQ4_NL     3    0.0117    0.0117  -0.0003   0.0002  ok ok ok
+shexp down IQ4_NL     4    0.0123    0.0123   0.0000   0.0003  ok ok ok
+shexp down IQ4_NL     5    0.0126    0.0123   0.0001   0.0002  ok ok ok
+shexp down IQ4_NL     8    0.0142    0.0141   0.0003   0.0004  ok ok ok
+router BF16           1    0.0571    0.0533   0.0000   0.0000  ok ok ok
+router BF16           2    0.0501    0.0501  -0.0070  -0.0032  ok ok ok
+router BF16           3    0.0501    0.0501  -0.0035  -0.0016  ok ok ok
+router BF16           4    0.0224    0.0224  -0.0116  -0.0103  ok ok ok
+router BF16           5    0.0243    0.0243  -0.0082  -0.0072  ok ok ok
+router BF16           8    0.0600    0.0600   0.0004   0.0010  ok ok ok
+head Q5_K             1    0.8802    0.8786   0.0000   0.0000  ok ok ok
+head Q5_K             2    0.8843    0.8845   0.0042   0.0059  ok ok ok
+head Q5_K             3    1.3450    1.3440   0.2324   0.2327  ok ok ok
+head Q5_K             4    1.7488    1.7485   0.2895   0.2900  ok ok ok
+head Q5_K             5    2.1699    2.1699   0.3224   0.3228  ok ok ok
+head Q5_K             8    3.6992    3.7013   0.4027   0.4032  ok ok ok
+
+b6_mmvq_bench: ok (0 case/width comparisons failed)
+=== B. REAL GGUF MoE EXPERTS (native_expert_bench on IQ3_S) ===
+--- IQ3_S layer 0,1,2 groups=28 T=2 mode 0 vs mode 8 ---
+hash 4deb6628d15997a6
+layer  0 iq3_xxs/iq4_nl G 28 T 2 | mode 0: all   298.0 us  gu   227.1 us (155 GB/s)  down   71.2 us (363 GB/s) | mode 8: all   170.2 us  gu    98.5 us (357 GB/s)  down   71.3 us (362 GB/s) | bitwise equal
+hash f96e7e16474beecc
+layer  1 iq2_s  /q2_0   G 28 T 2 | mode 0: all   331.4 us  gu   225.3 us (130 GB/s)  down  105.1 us (123 GB/s) | mode 8: all   256.7 us  gu   178.8 us (164 GB/s)  down   77.5 us (166 GB/s) | bitwise equal
+hash dea3857462c41bfa
+layer  2 iq2_s  /iq4_nl G 28 T 2 | mode 0: all   296.6 us  gu   224.9 us (131 GB/s)  down   70.6 us (365 GB/s) | mode 8: all   250.2 us  gu   179.1 us (164 GB/s)  down   70.9 us (364 GB/s) | bitwise equal
+native_expert_bench: 0 differing
+--- IQ3_S layer 0,1,2 groups=28 T=4 mode 0 vs mode 8 ---
+hash 108cb306cd9982f6
+layer  0 iq3_xxs/iq4_nl G 28 T 4 | mode 0: all   375.3 us  gu   289.5 us (121 GB/s)  down   84.3 us (306 GB/s) | mode 8: all   226.5 us  gu   134.6 us (261 GB/s)  down   90.4 us (286 GB/s) | bitwise equal
+hash eef1c7a5217d7747
+layer  1 iq2_s  /q2_0   G 28 T 4 | mode 0: all   420.2 us  gu   288.1 us (102 GB/s)  down  129.6 us (100 GB/s) | mode 8: all   301.9 us  gu   210.7 us (139 GB/s)  down   90.1 us (143 GB/s) | bitwise equal
+hash 376bd16d54b885c2
+layer  2 iq2_s  /iq4_nl G 28 T 4 | mode 0: all   374.5 us  gu   287.9 us (102 GB/s)  down   83.9 us (307 GB/s) | mode 8: all   303.2 us  gu   210.8 us (139 GB/s)  down   89.9 us (287 GB/s) | bitwise equal
+native_expert_bench: 0 differing
+--- IQ3_S layer 0,1,2 groups=28 T=4 STRATA_KQ_EXPERT_GFX906=1 ---
+strata kq906_exp: MI50 gfx906 LDS-staged sdot4 MoE expert kernels active (STRATA_KQ_EXPERT_GFX906=1; Q4_K/Q5_K/Q6_K/IQ4_NL/Q8_0)
+hash 60d7ade64704156e
+layer  0 iq3_xxs/iq4_nl G 28 T 4 | mode 0: all   353.2 us  gu   289.5 us (121 GB/s)  down   63.0 us (409 GB/s) | mode 0: all   353.0 us  gu   289.5 us (121 GB/s)  down   63.6 us (406 GB/s) | bitwise equal
+hash eef1c7a5217d7747
+layer  1 iq2_s  /q2_0   G 28 T 4 | mode 0: all   420.1 us  gu   288.0 us (102 GB/s)  down  129.6 us (100 GB/s) | mode 0: all   420.1 us  gu   287.9 us (102 GB/s)  down  129.6 us (100 GB/s) | bitwise equal
+hash d7e94c676bb42fd8
+layer  2 iq2_s  /iq4_nl G 28 T 4 | mode 0: all   352.5 us  gu   288.0 us (102 GB/s)  down   62.8 us (411 GB/s) | mode 0: all   352.6 us  gu   288.0 us (102 GB/s)  down   63.3 us (407 GB/s) | bitwise equal
+native_expert_bench: 0 differing
+=== C. QSA DECODE ROWS BENCH (qsa_rows_bench) ===
+qsa_rows_bench on device 0 (AMD Instinct MI60 / MI50, 9.0), 100 iterations: context 131072, capacity 262144 cells (max_blocks 65538), selection cap 2051, int8 pools over 131140 cells
+  selections: width 2051 a row; union of 2 rows 2426 cells (1.18x one row) union of 3 rows 2711 cells (1.32x one row) union of 4 rows 2855 cells (1.39x one row)
+-- a QSA layer's decode kernels at the verification window's shape (us a call, median of 3 runs)
+  scores  qsa_block_scores (multi)             T=1     77.2 T=2    105.8 T=3    134.0 T=4    166.9  | +29.9 us a row
+  topk    qsa_block_topk                       T=1    139.7 T=2    144.8 T=3    150.6 T=4    150.7  | +3.7 us a row
+  attn    qsa_decode_attn_batch cap 2051       T=1     88.3 T=2    105.9 T=3    124.3 T=4    198.7  | +36.8 us a row
+  append  native_qsa_indexer_append_steps      T=1      4.0 T=2      4.5 T=3      5.1 T=4      7.7  | +1.3 us a row
+  layer   append + scores + topk + attn        T=1    312.8 T=2    356.2 T=3    407.8 T=4    516.3  | +67.8 us a row
+-- the drafter's dense window (32768 cells a row): the shape the hypothesis's ~240 us a query comes from
+  dense   qsa_decode_attn_batch cap 32768      T=1    848.7 T=2   1235.1 T=3   1617.0 T=4   2002.3  | +384.5 us a row
+-- per row: 67.8 us a QSA layer -> x4 layers (stage 0) 0.27 ms, x8 layers (stage 1) 0.54 ms
+qsa_rows_bench: done
+=== DONE PART 2 ===

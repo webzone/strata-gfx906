@@ -143,23 +143,23 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_include_directories(qsa_prompt_attn_parity PRIVATE ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
     target_link_libraries(qsa_prompt_attn_parity PRIVATE strata_kernels CUDA::cudart)
   endif()
-  # PR #3943: STRATA_PATTN_SM60's score and value kernels against the decode kernels' output (the Daily's chunk kernel and
-  # the merge), bitwise, on random int8 K/V (GPU, synthetic, no model).  Only in the experimental sm_60 build; it skips
+  # PR #3943: STRATA_PATTN_SM60 / STRATA_PATTN_GFX906 score and value kernels against the decode kernels' output (the Daily's chunk kernel and
+  # the merge), bitwise, on random int8 K/V (GPU, synthetic, no model).  In sm_60 and gfx906 builds; it skips
   # (77) on a build without the kernels.
-  if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA AND STRATA_EXPERIMENTAL_SM60)
+  if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA AND (STRATA_EXPERIMENTAL_SM60 OR STRATA_HIP_GFX906))
     add_executable(qsa_pattn_parity src/kernels/qsa_pattn_parity.cpp)
-    target_include_directories(qsa_pattn_parity PRIVATE ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
-    target_link_libraries(qsa_pattn_parity PRIVATE strata_kernels CUDA::cudart)
+    target_include_directories(qsa_pattn_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(qsa_pattn_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
     add_test(NAME qsa_pattn_parity COMMAND qsa_pattn_parity)
     set_tests_properties(qsa_pattn_parity PROPERTIES SKIP_RETURN_CODE 77)
   endif()
   # PR #3820: STRATA_SELECT_LONG's multi-CTA top-k and shuffle-free decode scorer against qsa_block_topk and
   # qsa_block_scores, bitwise, on random scores (GPU, synthetic, no model).  The switches force the new kernels on any
-  # card; the "n3" case fixes three CTAs a query.  Only in the experimental sm_60 build (skips with 77 otherwise).
-  if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA AND STRATA_EXPERIMENTAL_SM60)
+  # card; the "n3" case fixes three CTAs a query.  In sm_60 and gfx906 builds (skips with 77 otherwise).
+  if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA AND (STRATA_EXPERIMENTAL_SM60 OR STRATA_HIP_GFX906))
     add_executable(qsa_select_long_parity src/kernels/qsa_select_long_parity.cpp)
-    target_include_directories(qsa_select_long_parity PRIVATE ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
-    target_link_libraries(qsa_select_long_parity PRIVATE strata_kernels CUDA::cudart)
+    target_include_directories(qsa_select_long_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(qsa_select_long_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
     add_test(NAME qsa_select_long_parity COMMAND qsa_select_long_parity)
     add_test(NAME qsa_select_long_parity_n3 COMMAND qsa_select_long_parity)
     set_tests_properties(qsa_select_long_parity qsa_select_long_parity_n3 PROPERTIES SKIP_RETURN_CODE 77)
@@ -980,6 +980,15 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_link_libraries(hc_q8_stream_test PRIVATE strata_prefill )
     add_test(NAME hc_q8_stream COMMAND hc_q8_stream_test)
     set_tests_properties(hc_q8_stream PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+  endif()
+  if(STRATA_HIP_GFX906)
+    # STRATA_DEQUANT_SIDE / STRATA_HGEMM_GFX906 parity on gfx906 (no CUDA-only intrinsics in gemm_dequant_side_parity.cu).
+    set_source_files_properties(src/prefill/gemm_dequant_side_parity.cu PROPERTIES LANGUAGE HIP)
+    add_executable(gemm_dequant_side_parity src/prefill/gemm_dequant_side_parity.cu)
+    target_include_directories(gemm_dequant_side_parity PRIVATE ${_strata_gpu_include_directories})
+    target_link_libraries(gemm_dequant_side_parity PRIVATE strata_prefill ${_strata_gpu_runtime_target})
+    add_test(NAME gemm_dequant_side_parity COMMAND gemm_dequant_side_parity)
+    set_tests_properties(gemm_dequant_side_parity PROPERTIES SKIP_RETURN_CODE 77)
   endif()
   # native_expert_grouped's group stride and fused SwiGLU + q8_1, bitwise vs the launches before them (GPU, synthetic,
   # no model; --bench adds v1/new timings of a window's 48 calls in a graph)

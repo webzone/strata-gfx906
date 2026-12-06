@@ -37,7 +37,7 @@ void check(const char* what) {
 __device__ __forceinline__ float bf16f(uint16_t h) { return __uint_as_float((uint32_t) h << 16); }
 
 // Bit-exact Wave32 register-only butterfly reductions via s26ts::xmov (v_permlanex16_b32 + DPP row_xmask on gfx10+,
-// __shfl_xor_sync on CUDA / gfx906), eliminating ds_bpermute LDS round-trips across all DFlash2 drafter kernels.
+// GCN5 DPP + ds_swizzle on gfx906, __shfl_xor_sync on CUDA), eliminating ds_bpermute LDS round-trips across all DFlash2 drafter kernels.
 __device__ __forceinline__ float df2_wave_sum(float v) { return s26ts::tplain<16>(v); }
 
 __device__ __forceinline__ float df2_wave_max(float v) {
@@ -54,6 +54,8 @@ __device__ __forceinline__ int df2_xmov_i32(int v) {
 #if defined(__HIP_PLATFORM_AMD__) && !defined(STRATA_HIP_GFX906)
     if constexpr (O == 16) return __builtin_amdgcn_permlanex16(v, v, 0x76543210u, 0xfedcba98u, false, false);
     else return __builtin_amdgcn_update_dpp(0, v, 0x160 + O, 0xf, 0xf, false);
+#elif defined(STRATA_HIP_GFX906) || defined(__gfx906__)
+    return strata_xor_i32<O>(v);
 #else
     return __shfl_xor_sync(0xffffffffu, v, O);
 #endif
@@ -1046,6 +1048,239 @@ __global__ void __launch_bounds__(WARPS * 32) gemm4_rows_kernel(Df2Segs segs, co
     df2_reduce_store_cols<R>(acc, lane, ncols, sg, row0 + sub * R);
 }
 
+#if defined(STRATA_HIP_GFX906)
+// MI50 (gfx906) cooperative LDS-staged DFlash2 Q4_0 and Q8_0 GEMM kernels:
+// Stages each 512-K step of up to 8 columns ONCE per CTA into compact 5.5 KB (Q4_0) / 4.5 KB (Q8_0) LDS
+// (precomputing 8 * xsum once per CTA instead of per warp), then runs native v_dot4_i32_i8 (sdot4).
+// Block sizes are always exact multiples of physical wave64 (128 or 256 threads). Bit-identical to gemm4/gemm8_kernel.
+template <int WARPS, int R, bool FULL8>
+__global__ void __launch_bounds__(WARPS * 32, WARPS == 8 ? 3 : 4)
+gemm4_gfx906_smem_kernel(Df2Segs segs, const int8_t* __restrict__ xq, const float* __restrict__ xd, int n_in, int ncols) {
+    static_assert((WARPS * 32) % 64 == 0, "gfx906 requires block size multiple of 64");
+    constexpr int SUBS = 8 / R;
+    __shared__ __align__(16) int4 sx[8][32];
+    __shared__ int sxsum8[8][32];
+    __shared__ float sxd[8][16];
+
+    const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
+    const int wi = blockIdx.x * WARPS + warp;
+    const int row_g = (wi / SUBS) * 8, sub = wi % SUBS;
+    const Df2Seg sg = df2_pick(segs, row_g);
+    const int row0 = row_g - sg.row0;
+    const int nb = n_in / 32, steps = nb / 16;
+    const uint2* wq = reinterpret_cast<const uint2*>(sg.q + (size_t) row0 * (n_in / 2)) + lane + sub * R * 32;
+    const __half* wd = sg.d + (size_t) row0 * nb + (lane >> 1) + sub * R * 16;
+    const int4* xv = reinterpret_cast<const int4*>(xq) + lane;
+    const int nc_lim = FULL8 ? 8 : ncols;
+
+    float acc[R][8];
+#pragma unroll
+    for (int r = 0; r < R; ++r)
+#pragma unroll
+        for (int c = 0; c < 8; ++c) acc[r][c] = 0.0f;
+
+#pragma unroll 1
+    for (int st = 0; st < steps; ++st) {
+        for (int tc = warp; tc < nc_lim; tc += WARPS) {
+            const int4 x = __ldg(xv + (size_t) tc * (n_in / 16) + st * 32);
+            sx[tc][lane] = x;
+            int xs = STRATA_DP4A(0x01010101, x.x, 0);
+            xs = STRATA_DP4A(0x01010101, x.y, xs);
+            xs = STRATA_DP4A(0x01010101, x.z, xs);
+            xs = STRATA_DP4A(0x01010101, x.w, xs);
+            sxsum8[tc][lane] = 8 * xs;
+            if ((lane & 1) == 0) sxd[tc][lane >> 1] = __ldg(xd + (size_t) tc * nb + st * 16 + (lane >> 1));
+        }
+        int4 w[R];
+        float dw[R];
+#pragma unroll
+        for (int r = 0; r < R; ++r) {
+            const uint2 raw = __ldg(wq + (size_t) st * 256 + r * 32);
+            w[r] = make_int4((int) (raw.x & 0x0F0F0F0Fu), (int) ((raw.x >> 4) & 0x0F0F0F0Fu),
+                             (int) (raw.y & 0x0F0F0F0Fu), (int) ((raw.y >> 4) & 0x0F0F0F0Fu));
+            dw[r] = __half2float(__ldg(wd + (size_t) st * 128 + r * 16));
+        }
+        __syncthreads();
+#pragma unroll
+        for (int c = 0; c < 8; ++c) {
+            if constexpr (!FULL8) {
+                if (c >= ncols) break;
+            }
+            const int4 x = sx[c][lane];
+            const int xsum8 = sxsum8[c][lane];
+            const float xsc = sxd[c][lane >> 1];
+#pragma unroll
+            for (int r = 0; r < R; ++r) {
+                int isum = STRATA_DP4A(w[r].x, x.x, 0);
+                isum = STRATA_DP4A(w[r].y, x.y, isum);
+                isum = STRATA_DP4A(w[r].z, x.z, isum);
+                isum = STRATA_DP4A(w[r].w, x.w, isum);
+                acc[r][c] = fmaf(dw[r] * xsc, (float) (isum - xsum8), acc[r][c]);
+            }
+        }
+        __syncthreads();
+    }
+    df2_reduce_store_cols<R>(acc, lane, ncols, sg, row0 + sub * R);
+}
+
+// Opt-in MI50 (gfx906) native 26.8 TFLOPS FP16->FP32 v_dot2_f32_f16 DFlash2 Q4_0 GEMM (STRATA_DF2_FDOT2=1).
+// Delegates IEEE-754 FP16 bit-packing to Layer-1 portable gfx906_kit/gfx906_primitives.h.
+__device__ __forceinline__ uint32_t df2_u4_pair_to_h2u_gfx906(uint32_t pair_lo16) {
+    return gfx906::u4_pair_to_h2u(pair_lo16);
+}
+__device__ __forceinline__ uint32_t df2_s8_pair_to_h2u_div128_gfx906(uint32_t pair_lo16) {
+    return gfx906::s8_pair_to_h2u_div128(pair_lo16);
+}
+
+template <int WARPS, int R, bool FULL8>
+__global__ void __launch_bounds__(WARPS * 32, WARPS == 8 ? 3 : 4)
+gemm4_gfx906_fdot2_kernel(Df2Segs segs, const int8_t* __restrict__ xq, const float* __restrict__ xd, int n_in, int ncols) {
+    static_assert((WARPS * 32) % 64 == 0, "gfx906 requires block size multiple of 64");
+    constexpr int SUBS = 8 / R;
+    __shared__ __align__(16) uint4 sx0[8][32];
+    __shared__ __align__(16) uint4 sx1[8][32];
+    __shared__ float sxd[8][16];
+
+    const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
+    const int wi = blockIdx.x * WARPS + warp;
+    const int row_g = (wi / SUBS) * 8, sub = wi % SUBS;
+    const Df2Seg sg = df2_pick(segs, row_g);
+    const int row0 = row_g - sg.row0;
+    const int nb = n_in / 32, steps = nb / 16;
+    const uint2* wq = reinterpret_cast<const uint2*>(sg.q + (size_t) row0 * (n_in / 2)) + lane + sub * R * 32;
+    const __half* wd = sg.d + (size_t) row0 * nb + (lane >> 1) + sub * R * 16;
+    const int4* xv = reinterpret_cast<const int4*>(xq) + lane;
+    const int nc_lim = FULL8 ? 8 : ncols;
+
+    float acc[R][8];
+#pragma unroll
+    for (int r = 0; r < R; ++r)
+#pragma unroll
+        for (int c = 0; c < 8; ++c) acc[r][c] = 0.0f;
+
+#pragma unroll 1
+    for (int st = 0; st < steps; ++st) {
+        for (int tc = warp; tc < nc_lim; tc += WARPS) {
+            const int4 x = __ldg(xv + (size_t) tc * (n_in / 16) + st * 32);
+            const uint32_t ux0 = (uint32_t) x.x ^ 0x80808080u;
+            const uint32_t ux1 = (uint32_t) x.y ^ 0x80808080u;
+            const uint32_t ux2 = (uint32_t) x.z ^ 0x80808080u;
+            const uint32_t ux3 = (uint32_t) x.w ^ 0x80808080u;
+            sx0[tc][lane] = make_uint4(
+                df2_s8_pair_to_h2u_div128_gfx906(ux0 & 0x00FF00FFu),
+                df2_s8_pair_to_h2u_div128_gfx906((ux0 >> 8) & 0x00FF00FFu),
+                df2_s8_pair_to_h2u_div128_gfx906(ux1 & 0x00FF00FFu),
+                df2_s8_pair_to_h2u_div128_gfx906((ux1 >> 8) & 0x00FF00FFu));
+            sx1[tc][lane] = make_uint4(
+                df2_s8_pair_to_h2u_div128_gfx906(ux2 & 0x00FF00FFu),
+                df2_s8_pair_to_h2u_div128_gfx906((ux2 >> 8) & 0x00FF00FFu),
+                df2_s8_pair_to_h2u_div128_gfx906(ux3 & 0x00FF00FFu),
+                df2_s8_pair_to_h2u_div128_gfx906((ux3 >> 8) & 0x00FF00FFu));
+            if ((lane & 1) == 0) sxd[tc][lane >> 1] = 128.0f * __ldg(xd + (size_t) tc * nb + st * 16 + (lane >> 1));
+        }
+        uint32_t w0[R], w1[R], w2[R], w3[R], w4[R], w5[R], w6[R], w7[R];
+        float dw[R];
+#pragma unroll
+        for (int r = 0; r < R; ++r) {
+            const uint2 raw = __ldg(wq + (size_t) st * 256 + r * 32);
+            dw[r] = __half2float(__ldg(wd + (size_t) st * 128 + r * 16));
+            w0[r] = df2_u4_pair_to_h2u_gfx906(raw.x & 0x000F000Fu);
+            w1[r] = df2_u4_pair_to_h2u_gfx906((raw.x >> 8) & 0x000F000Fu);
+            w2[r] = df2_u4_pair_to_h2u_gfx906((raw.x >> 4) & 0x000F000Fu);
+            w3[r] = df2_u4_pair_to_h2u_gfx906((raw.x >> 12) & 0x000F000Fu);
+            w4[r] = df2_u4_pair_to_h2u_gfx906(raw.y & 0x000F000Fu);
+            w5[r] = df2_u4_pair_to_h2u_gfx906((raw.y >> 8) & 0x000F000Fu);
+            w6[r] = df2_u4_pair_to_h2u_gfx906((raw.y >> 4) & 0x000F000Fu);
+            w7[r] = df2_u4_pair_to_h2u_gfx906((raw.y >> 12) & 0x000F000Fu);
+        }
+        __syncthreads();
+#pragma unroll
+        for (int c = 0; c < 8; ++c) {
+            if constexpr (!FULL8) {
+                if (c >= ncols) break;
+            }
+            const uint4 p0 = sx0[c][lane];
+            const uint4 p1 = sx1[c][lane];
+            const float xsc = sxd[c][lane >> 1];
+#pragma unroll
+            for (int r = 0; r < R; ++r) {
+                float sum = strata_fdot2(w0[r], p0.x, 0.0f);
+                sum = strata_fdot2(w1[r], p0.y, sum);
+                sum = strata_fdot2(w2[r], p0.z, sum);
+                sum = strata_fdot2(w3[r], p0.w, sum);
+                sum = strata_fdot2(w4[r], p1.x, sum);
+                sum = strata_fdot2(w5[r], p1.y, sum);
+                sum = strata_fdot2(w6[r], p1.z, sum);
+                sum = strata_fdot2(w7[r], p1.w, sum);
+                acc[r][c] = fmaf(dw[r] * xsc, sum, acc[r][c]);
+            }
+        }
+        __syncthreads();
+    }
+    df2_reduce_store_cols<R>(acc, lane, ncols, sg, row0 + sub * R);
+}
+
+template <int WARPS, int R, bool FULL8>
+__global__ void __launch_bounds__(WARPS * 32, WARPS == 8 ? 3 : 4)
+gemm8_gfx906_smem_kernel(Df2Segs segs, const int8_t* __restrict__ xq, const float* __restrict__ xd, int n_in, int ncols) {
+    static_assert((WARPS * 32) % 64 == 0, "gfx906 requires block size multiple of 64");
+    constexpr int SUBS = 8 / R;
+    __shared__ __align__(16) int4 sx[8][32];
+    __shared__ float sxd[8][16];
+
+    const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
+    const int wi = blockIdx.x * WARPS + warp;
+    const int row_g = (wi / SUBS) * 8, sub = wi % SUBS;
+    const Df2Seg sg = df2_pick(segs, row_g);
+    const int row0 = row_g - sg.row0;
+    const int nb = n_in / 32, steps = nb / 16;
+    const int4* wq = reinterpret_cast<const int4*>(sg.q + (size_t) row0 * n_in) + lane + sub * R * 32;
+    const __half* wd = sg.d + (size_t) row0 * nb + (lane >> 1) + sub * R * 16;
+    const int4* xv = reinterpret_cast<const int4*>(xq) + lane;
+    const int nc_lim = FULL8 ? 8 : ncols;
+
+    float acc[R][8];
+#pragma unroll
+    for (int r = 0; r < R; ++r)
+#pragma unroll
+        for (int c = 0; c < 8; ++c) acc[r][c] = 0.0f;
+
+#pragma unroll 1
+    for (int st = 0; st < steps; ++st) {
+        for (int tc = warp; tc < nc_lim; tc += WARPS) {
+            sx[tc][lane] = __ldg(xv + (size_t) tc * (n_in / 16) + st * 32);
+            if ((lane & 1) == 0) sxd[tc][lane >> 1] = __ldg(xd + (size_t) tc * nb + st * 16 + (lane >> 1));
+        }
+        int4 w[R];
+        float dw[R];
+#pragma unroll
+        for (int r = 0; r < R; ++r) {
+            w[r] = __ldg(wq + (size_t) st * 256 + r * 32);
+            dw[r] = __half2float(__ldg(wd + (size_t) st * 128 + r * 16));
+        }
+        __syncthreads();
+#pragma unroll
+        for (int c = 0; c < 8; ++c) {
+            if constexpr (!FULL8) {
+                if (c >= ncols) break;
+            }
+            const int4 x = sx[c][lane];
+            const float xsc = sxd[c][lane >> 1];
+#pragma unroll
+            for (int r = 0; r < R; ++r) {
+                int isum = STRATA_DP4A(w[r].x, x.x, 0);
+                isum = STRATA_DP4A(w[r].y, x.y, isum);
+                isum = STRATA_DP4A(w[r].z, x.z, isum);
+                isum = STRATA_DP4A(w[r].w, x.w, isum);
+                acc[r][c] = fmaf(dw[r] * xsc, (float) isum, acc[r][c]);
+            }
+        }
+        __syncthreads();
+    }
+    df2_reduce_store_cols<R>(acc, lane, ncols, sg, row0 + sub * R);
+}
+#endif
+
 // Clean-room MIT sm_80+ INT8 Tensor Core DFlash2 GEMM (Ampere RTX 3090 + Blackwell RTX 5090 / PRO 5000).
 // Uses PTX mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32 matching DFlash2's exact ncols <= 8 shape:
 // each 128-thread CTA owns 16 output rows (two 8-row tiled groups), stages the 512-K activation step in smem (4.5 KB),
@@ -1852,6 +2087,53 @@ void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_
         } else {
             gemm_tc_kernel<false><<<rows / 16, 128, 0, st>>>(segs, xqp, xd, n_in, ncols);
             check("gemm8_tc");
+        }
+        return;
+    }
+#elif defined(STRATA_HIP_GFX906)
+    static const bool g906_fdot2_on = [] {
+        const char* e = std::getenv("STRATA_DF2_FDOT2");
+        if (e == nullptr) e = std::getenv("STRATA_DF2_HFMA2");
+        return e != nullptr && e[0] == '1';
+    }();
+    static const bool g906_gemm_on = [] {
+        const char* e = std::getenv("STRATA_DF2_GFX906");
+        if (e == nullptr) e = std::getenv("STRATA_DF2_SM60");
+        return e != nullptr && e[0] == '1';
+    }();
+    static const int tune4_g906 = [] { const char* e = std::getenv("STRATA_DF2_GEMM4"); return e ? std::atoi(e) : 0; }();
+    if ((g906_gemm_on || (mats[0].q4 && g906_fdot2_on)) && g_gemm_variant == 0 &&
+        (rows % 8) == 0 && (n_in % 512) == 0 && (!mats[0].q4 || tune4_g906 == 0)) {
+        const bool big16 = rows > 640 && (rows % 16) == 0;
+        if (mats[0].q4) {
+            if (g906_fdot2_on) {
+                if (ncols == 8) {
+                    if (!big16) gemm4_gfx906_fdot2_kernel<4, 1, true><<<rows / 4, 128, 0, st>>>(segs, xqp, xd, n_in, ncols);
+                    else        gemm4_gfx906_fdot2_kernel<8, 2, true><<<rows / 16, 256, 0, st>>>(segs, xqp, xd, n_in, ncols);
+                } else {
+                    if (!big16) gemm4_gfx906_fdot2_kernel<4, 1, false><<<rows / 4, 128, 0, st>>>(segs, xqp, xd, n_in, ncols);
+                    else        gemm4_gfx906_fdot2_kernel<8, 2, false><<<rows / 16, 256, 0, st>>>(segs, xqp, xd, n_in, ncols);
+                }
+                check("gemm4_gfx906_fdot2");
+            } else {
+                if (ncols == 8) {
+                    if (!big16) gemm4_gfx906_smem_kernel<4, 1, true><<<rows / 4, 128, 0, st>>>(segs, xqp, xd, n_in, ncols);
+                    else        gemm4_gfx906_smem_kernel<8, 2, true><<<rows / 16, 256, 0, st>>>(segs, xqp, xd, n_in, ncols);
+                } else {
+                    if (!big16) gemm4_gfx906_smem_kernel<4, 1, false><<<rows / 4, 128, 0, st>>>(segs, xqp, xd, n_in, ncols);
+                    else        gemm4_gfx906_smem_kernel<8, 2, false><<<rows / 16, 256, 0, st>>>(segs, xqp, xd, n_in, ncols);
+                }
+                check("gemm4_gfx906_smem");
+            }
+        } else {
+            if (ncols == 8) {
+                if (!big16) gemm8_gfx906_smem_kernel<4, 1, true><<<rows / 4, 128, 0, st>>>(segs, xqp, xd, n_in, ncols);
+                else        gemm8_gfx906_smem_kernel<8, 2, true><<<rows / 16, 256, 0, st>>>(segs, xqp, xd, n_in, ncols);
+            } else {
+                if (!big16) gemm8_gfx906_smem_kernel<4, 1, false><<<rows / 4, 128, 0, st>>>(segs, xqp, xd, n_in, ncols);
+                else        gemm8_gfx906_smem_kernel<8, 2, false><<<rows / 16, 256, 0, st>>>(segs, xqp, xd, n_in, ncols);
+            }
+            check("gemm8_gfx906_smem");
         }
         return;
     }
