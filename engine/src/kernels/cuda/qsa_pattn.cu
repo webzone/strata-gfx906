@@ -343,14 +343,22 @@ __global__ void __launch_bounds__(64) ps_value_d4_kernel(QsaAttnPools p, const i
         const auto fold4 = [&](int cl, uint32_t codes, float sc) {
             const float v0 = (float) (int8_t) (codes & 0xFF) * sc, v1 = (float) (int8_t) ((codes >> 8) & 0xFF) * sc;
             const float v2 = (float) (int8_t) ((codes >> 16) & 0xFF) * sc, v3 = (float) (int8_t) (codes >> 24) * sc;
-            const float4* w4 = reinterpret_cast<const float4*>(spt[cl]);
             float ww[G];
-            const float4 w0 = w4[0], w1 = w4[1];
-            ww[0] = w0.x; ww[1] = w0.y; ww[2] = w0.z; ww[3] = w0.w;
-            ww[4] = w1.x; ww[5] = w1.y; ww[6] = w1.z; ww[7] = w1.w;
-            if constexpr (G == 12) {
-                const float4 w2 = w4[2];
-                ww[8] = w2.x; ww[9] = w2.y; ww[10] = w2.z; ww[11] = w2.w;
+            if constexpr (G == 12) {   // Flash-Next: the three float4 loads this kernel has always had
+                const float4* w4 = reinterpret_cast<const float4*>(spt[cl]);
+                const float4 w0 = w4[0], w1 = w4[1], w2 = w4[2];
+                const float t12[12] = {w0.x, w0.y, w0.z, w0.w, w1.x, w1.y, w1.z, w1.w, w2.x, w2.y, w2.z, w2.w};
+#pragma unroll
+                for (int h = 0; h < 12; ++h) ww[h] = t12[h];
+            } else if constexpr (G == 8) {  // q4_lite (G = 8): two coalesced float4 loads (MI50 / gfx906 & CUDA)
+                const float4* w4 = reinterpret_cast<const float4*>(spt[cl]);
+                const float4 w0 = w4[0], w1 = w4[1];
+                const float t8[8] = {w0.x, w0.y, w0.z, w0.w, w1.x, w1.y, w1.z, w1.w};
+#pragma unroll
+                for (int h = 0; h < 8; ++h) ww[h] = t8[h];
+            } else {                    // other widths: plain loads, any G
+#pragma unroll
+                for (int h = 0; h < G; ++h) ww[h] = spt[cl][h];
             }
 #pragma unroll
             for (int h = 0; h < G; ++h) {
@@ -456,7 +464,7 @@ bool qsa_pattn_batch_any_arch(const float* q, const QsaAttnPools& pools, const i
                               int64_t n_q, void* stream) {
     if (n_q <= 0) return true;
     if (s.head_dim != HD || s.n_head != (int64_t) G * s.n_head_kv || cap <= 0 || !scratch || !ids || !steps ||
-        !pools.page_table || pools.k_q == nullptr || pools.v_q == nullptr || pools.k_q4 != nullptr ||
+        !pools.page_table || qsa_pools_fp8(pools) || pools.k_q == nullptr || pools.v_q == nullptr || pools.k_q4 != nullptr ||
         pools.v_q4 != nullptr || !pools.k_scale || !pools.v_scale)
         return false;
     const cudaStream_t st = (cudaStream_t) stream;

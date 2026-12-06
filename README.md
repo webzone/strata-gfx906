@@ -1,9 +1,8 @@
 # Strata for AMD Instinct MI50 / MI60
 
-**Source version: upstream v0.2.23 `4560d0379`** (tag `v0.2.23`, upstream `main` at the merge;
-merged into `gfx906` on 2026-11-28; engine version `0.1.70`, upstream's `MIN_ENGINE`
-`(0, 1, 46)`, Terminal and app 0.2.23, Control and `strata-inkling` 0.1.70). The merge and installation
-records are in [docs/GFX906.md](docs/GFX906.md).
+**Source version: upstream main `209be8e61` (`v0.2.28-65-g209be8e61`)** (merged into `gfx906` on
+2026-12-06; engine version `0.1.75.2`, upstream's `MIN_ENGINE` `(0, 1, 46)`, Terminal and app 0.2.28,
+Control `0.1.75.2`). The merge and installation records are in [docs/GFX906.md](docs/GFX906.md).
 
 **Running on T5810:** from 2026-11-28 the owner runs Strata with upstream's `strata` command (Terminal 0.1.70)
 and the model Inkling-2-Mini GSQ-RCO IQ3_S. The fork's gfx906 build of `strata-inkling` 0.1.70 (HIP plug-in, ROCm 7.10,
@@ -355,7 +354,7 @@ kernel-level switches. Do not turn them on for the live MI50 service without a n
 
 ## Project background
 
-This repository tracks upstream Strata through **v0.2.16 / `64524fb9f`** while maintaining its own gfx906
+This repository tracks upstream Strata through **v0.2.28-65 / `209be8e61`** while maintaining its own gfx906
 compatibility and optimization work. The upstream project still excludes wave64; this fork's purpose is
 to keep MI50 / MI60 usable as upstream evolves. It is not the upstream project's general NVIDIA/CUDA
 release. Upstream source: [Niko1221/Strata](https://github.com/Niko1221/Strata). For architecture details,

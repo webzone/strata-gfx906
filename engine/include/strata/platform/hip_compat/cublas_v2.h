@@ -13,6 +13,7 @@
 #define cublasCreate hipblasCreate
 #define cublasDestroy hipblasDestroy
 #define cublasSetStream hipblasSetStream
+#define cublasSgemm hipblasSgemm
 #define cublasGemmEx hipblasGemmEx
 #define cublasSgemm hipblasSgemm
 #define cublasGemmStridedBatchedEx hipblasGemmStridedBatchedEx

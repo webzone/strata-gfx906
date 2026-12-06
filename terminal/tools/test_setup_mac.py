@@ -505,8 +505,8 @@ class ControlMode(unittest.TestCase):
 
     def test_other_platforms_and_the_terminal_still_use_their_own_setup(self):
         src = (ROOT / "setup.py").read_text(encoding="utf-8")
-        # this fork adds the gfx906 --check opt-out to the same condition
-        self.assertIn('if sys.platform == "darwin" and not CONTROL and not _hy4_ask and not _ink_ask '
+        # this fork adds the gfx906 --check opt-out to the same condition (Ling-3.2-Air keeps its own Mac path)
+        self.assertIn('if sys.platform == "darwin" and not CONTROL and not _hy4_ask and not _ink_ask and not _ling_ask '
                       'and "--experimental-gfx906" not in sys.argv[1:]:', src)
         self.assertIn('return mac_control_setup(a)', src)
 
