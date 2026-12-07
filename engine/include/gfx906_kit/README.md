@@ -14,15 +14,16 @@ Carries zero AI-engine dependencies and distributes cleanly into `strata-gfx906`
 | Header | Contents | MI50 (`gfx906`) Hardware Mechanism |
 |---|---|---|
 | `gfx906_kit/core/arch.h` | `is_gfx906_arch`, wave64 constants, `align_wave64_threads` | Pure host+device runtime `gfx906` matching (never use `HSA_OVERRIDE_GFX_VERSION`) |
-| `gfx906_kit/core/math_intrinsics.h` | `sdot4`, `fdot2`, `fdot2_h2`, `alignbyte`, `byte_perm`, `table16_perm*`, `iq4nl_lut4`, `u4_pair_to_h2u`, `s8_pair_to_h2u_div128` | `v_dot4_i32_i8` (53.6 TOPS), `v_dot2_f32_f16` (26.8 TFLOPS FP16→FP32), 1-op `v_perm_b32` (avoids HIP `__byte_perm` spills), `v_alignbyte_b32` |
+| `gfx906_kit/core/math_intrinsics.h` | `sdot4`, `sdot4_zero`, `fdot2`, `fdot2_h2`, `alignbyte`, `byte_perm`, `table16_perm*`, `iq4nl_lut4`, `u4_pair_to_h2u`, `s8_pair_to_h2u_div128` | `v_dot4_i32_i8` (53.6 TOPS, 3-op zero-init dot), `v_dot2_f32_f16` (26.8 TFLOPS FP16→FP32), 1-op `v_perm_b32` (avoids HIP `__byte_perm` spills), `v_alignbyte_b32` |
 | `gfx906_kit/core/wave32_on_64.h` | `ballot32`, `xor_i32<O>`, `xor_f32<O>`, `subwarp_sum<W>`, `wave32_max` | DPP `quad_perm` (`0xB1`/`0x4E`) + `ds_swizzle_b32` BitMode (`(O<<10)\|0x1F`) strictly within 32-lane halves (`GFX906_KIT_NO_DPP` opt-out) |
 | `gfx906_kit/core/mem_loads.h` | `u32_a2`, `ld32_a2`, `ld16_a2`, `q8_warp_load4`, `q8_hw_load2` | GCN5 2-byte-aligned 32-bit loads + coalesced `Q8_0` loaders |
-| `gfx906_kit/gemm/bf16_compat.cuh` | `bf16_to_f16_sat_kernel`, `widen_rows_f16_inplace_kernel` + wave64 launchers | Avoids slow software BF16 GEMM fallback; pairs with FP16-out rocBLAS/hipBLAS GEMM |
+| `gfx906_kit/gemm/bf16_compat.cuh` | `bf16_to_f16_sat_kernel`, `widen_rows_f16_inplace_kernel`, `widen_rows_f16_generic_kernel` + unified wave64 launcher | Avoids slow software BF16 GEMM fallback; pairs with FP16-out rocBLAS/hipBLAS GEMM for both aligned (`uint4`→`float4`) and arbitrary narrow (`N >= 1`) shapes |
 | `gfx906_kit/gemm/splitk_reduce.cuh` | `reduce_widen_f16_kernel<S>` + `launch_reduce_widen_f16<S>` | Vectorized Split-K FP16 partial reduction to FP32 |
+| `gfx906_kit/gemm/rocblas_solution_table.hpp` | `SolutionTable` (`f16c` / `f16o`), optional `F16OutDispatcher`, offline `tools/rocblas_f16c_tuner.cpp` | Bypasses suboptimal MI50 rocBLAS Tensile defaults (up to 2.7x faster on narrow shapes, 23.0 TFLOPS / 86% peak FP16) with canary + numerical + odd-`T` checks |
 | `gfx906_kit/quant/gguf_blocks.h` | `Q81Block`, `Q80Block`, `Q40Block`, `IQ4NLBlock`, `Q4KBlock`, `Q5KBlock`, `Q6KBlock`, `IQ4XSBlock`, `row_bytes` | Exact ggml/GGUF binary layouts with compile-time size assertions |
 | `gfx906_kit/quant/gguf_dot.cuh` | Compact LDS stager (`sx`+`sd`+`ss16`), unified `row_dot<TYPE, NCOLS, TPR>`, persistent `mmvq_kernel`, `launch_mmvq` | Native `sdot4` + 3-op `v_perm_b32` LUT + precomputed `int16` 16-element sums |
 
-Umbrella headers (`gfx906_primitives.h`, `gfx906_gemm_epilogue.cuh`, `gfx906_gguf_dot.cuh`) remain available for single-include callers.
+Umbrella headers (`gfx906_primitives.h`, `gfx906_gemm_epilogue.cuh`, `gfx906_rocblas.hpp`, `gfx906_gguf_dot.cuh`) remain available for single-include callers. See [docs/ROADMAP_V0.3.0.md](docs/ROADMAP_V0.3.0.md) for the `v0.3.0` roadmap.
 
 ## Build and Test on MI50 (`gfx906`)
 
@@ -35,10 +36,12 @@ cmake -S . -B build -G Ninja \
   -DCMAKE_HIP_COMPILER_ROCM_ROOT="$ROC" \
   -DCMAKE_PREFIX_PATH="$ROC" \
   -DGFX906_KIT_BUILD_TESTS=ON \
-  -DGFX906_KIT_BUILD_BENCH=ON
+  -DGFX906_KIT_BUILD_BENCH=ON \
+  -DGFX906_KIT_BUILD_TOOLS=ON
 cmake --build build -j
 HIP_VISIBLE_DEVICES=0 ctest --test-dir build --output-on-failure
 HIP_VISIBLE_DEVICES=0 ./build/gfx906_bench_gguf_mmvq
+HIP_VISIBLE_DEVICES=0 ./build/gfx906_rocblas_tuner --compute f16 --preset qwen4 --tuning-out gfx906-f16c.txt
 ```
 
 ## Sync Into Any Spoke Repository
@@ -64,3 +67,4 @@ python3 /path/to/strata-gfx906/tools/verify_gfx906_kit.py \
 2. Include `*.cuh` kernel headers at file scope, never inside an anonymous namespace.
 3. Keep launch block sizes exact multiples of 64 (physical wave64).
 4. Never edit vendored files inside a spoke repo; commit fixes in `gfx906-kit`, validate on MI50, tag, and sync.
+5. For multi-MI50 single-host deployments (e.g., two independent inference servers on one CPU socket), pin each GPU service to disjoint physical cores + HT siblings (`taskset -c`) so host launch threads and CPU worker pools never collide on Core 0.

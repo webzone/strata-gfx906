@@ -21,6 +21,18 @@ static __device__ __forceinline__ int sdot4(int a, int b, int c) {
 #endif
 }
 
+// 3-operand zero-initialized signed INT8 4-way dot (v_dot4_i32_i8 %0, %1, %2, 0).
+// Avoids an extra v_mov 0 + v_dot4c pair at the start of every INT8 accumulation chain on gfx906/gfx103x.
+static __device__ __forceinline__ int sdot4_zero(int a, int b) {
+#if defined(__gfx906__) || defined(__gfx1030__) || defined(__gfx1031__) || defined(__gfx1032__)
+    int r;
+    asm("v_dot4_i32_i8 %0, %1, %2, 0" : "=v"(r) : "v"(a), "v"(b));
+    return r;
+#else
+    return sdot4(a, b, 0);
+#endif
+}
+
 // ---- Native FP16 x FP16 -> FP32 2-way dot product (v_dot2_f32_f16, 26.8 TFLOPS, zero FP16 acc overflow)
 typedef _Float16 f16x2 __attribute__((ext_vector_type(2)));
 

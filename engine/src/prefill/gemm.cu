@@ -1530,10 +1530,9 @@ void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, i
             }
             STRATA_ABSORB_HIPBLAS_STICKY("hipblasGemmEx (STRATA_HGEMM_GFX906)");
         }
-        if (gfx906::can_widen_rows_f16_inplace(N, ldy, Y))
-            gfx906::launch_widen_rows_f16_inplace(Y, T, N, ldy, (hipStream_t) stream_, chk, nf_ptr);
-        else
-            widen_rows_f16<<<(unsigned) T, 256, 0, (cudaStream_t) stream_>>>(Y, N, ldy, 0);
+        // gfx906-kit v0.2.0 launch_widen_rows_f16_inplace automatically picks vectorized uint4->float4
+        // when aligned and N <= 16384, or safe reverse-order generic widen for narrow/unaligned shapes.
+        gfx906::launch_widen_rows_f16_inplace(Y, T, N, ldy, (hipStream_t) stream_, chk, nf_ptr);
         return;
     }
 #endif

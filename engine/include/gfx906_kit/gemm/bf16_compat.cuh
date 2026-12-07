@@ -63,6 +63,27 @@ static __global__ void widen_rows_f16_inplace_kernel(float* __restrict__ Y, int 
     }
 }
 
+// Generic safe reverse-order in-place FP16 -> FP32 row widen for arbitrary N >= 1, ldy >= N
+// (narrow matrices such as N=1, 4, 20, unaligned Y/ldy, or wide N > 16384).
+static __global__ void widen_rows_f16_generic_kernel(float* __restrict__ Y, int64_t N, int64_t ldy, int check_nf,
+                                                     unsigned long long* __restrict__ nonfinite_counter) {
+    float* row = Y + static_cast<int64_t>(blockIdx.x) * ldy;
+    const __half* h = reinterpret_cast<const __half*>(row);
+    const int64_t nb = (N + static_cast<int64_t>(blockDim.x) - 1) / static_cast<int64_t>(blockDim.x);
+    int bad = 0;
+    for (int64_t b = nb - 1; b >= 0; --b) {
+        const int64_t c = b * static_cast<int64_t>(blockDim.x) + static_cast<int64_t>(threadIdx.x);
+        const float v = (c < N) ? __half2float(h[c]) : 0.0f;
+        if (check_nf && c < N && !isfinite(v)) ++bad;
+        __syncthreads();
+        if (c < N) row[c] = v;
+        __syncthreads();
+    }
+    if (check_nf && bad && nonfinite_counter != nullptr) {
+        atomicAdd(nonfinite_counter, static_cast<unsigned long long>(bad));
+    }
+}
+
 inline void launch_bf16_to_f16_sat(const uint16_t* src, __half* dst, int64_t n, hipStream_t stream) {
     if (n <= 0) return;
     const unsigned blocks = static_cast<unsigned>((std::min<int64_t>)(1024, (n + 255) / 256));
@@ -73,12 +94,20 @@ inline bool can_widen_rows_f16_inplace(int64_t N, int64_t ldy, const float* Y) n
     return N > 0 && N <= 16384 && (N & 7) == 0 && (ldy & 3) == 0 && (reinterpret_cast<uintptr_t>(Y) & 15u) == 0;
 }
 
+// Dispatches vectorized uint4->float4 widen when aligned and N <= 16384, else falls back to the
+// reverse-order generic kernel so any N >= 1, ldy >= N widens safely in-place.
 inline void launch_widen_rows_f16_inplace(float* Y, int64_t T, int64_t N, int64_t ldy, hipStream_t stream,
                                           int check_nf = 0, unsigned long long* nonfinite_counter = nullptr) {
-    if (T <= 0 || N <= 0) return;
-    const unsigned blk = (N <= 8192) ? 256u : 512u;
-    widen_rows_f16_inplace_kernel<<<static_cast<unsigned>(T), blk, 0, stream>>>(
-        Y, static_cast<int>(N), static_cast<int>(ldy), check_nf, nonfinite_counter);
+    if (T <= 0 || N <= 0 || ldy < N) return;
+    if (can_widen_rows_f16_inplace(N, ldy, Y)) {
+        const unsigned blk = (N <= 8192) ? 256u : 512u;
+        widen_rows_f16_inplace_kernel<<<static_cast<unsigned>(T), blk, 0, stream>>>(
+            Y, static_cast<int>(N), static_cast<int>(ldy), check_nf, nonfinite_counter);
+    } else {
+        const unsigned blk = (N <= 64) ? 64u : 256u;
+        widen_rows_f16_generic_kernel<<<static_cast<unsigned>(T), blk, 0, stream>>>(
+            Y, N, ldy, check_nf, nonfinite_counter);
+    }
 }
 
 }  // namespace gfx906
