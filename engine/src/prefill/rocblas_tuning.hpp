@@ -24,6 +24,7 @@ struct Row {
     int k = 0;
     int ldy = 0;
     int t_bucket = 0;
+    bool f16_compute = false;   // false: f16o (FP32 compute); true: f16c (FP16 compute, gfx906)
     bool tuned = false;   // false: the default kernel measured best at this bucket (the row bounds its neighbours' reach)
     int solution = 0;     // rocBLAS solution indices can be negative
 };
@@ -69,10 +70,12 @@ public:
             std::string type, solution, extra;
             Row parsed;
             if (!(row >> type >> parsed.n >> parsed.k >> parsed.ldy >> parsed.t_bucket >> solution) || (row >> extra) ||
-                type != "f16o" || parsed.n <= 0 || parsed.k <= 0 || parsed.ldy < parsed.n || parsed.t_bucket <= 0) {
+                (type != "f16o" && type != "f16c") || parsed.n <= 0 || parsed.k <= 0 || parsed.ldy < parsed.n ||
+                parsed.t_bucket <= 0) {
                 err = "invalid rocBLAS tuning row at line " + std::to_string(line_number);
                 return false;
             }
+            parsed.f16_compute = (type == "f16c");
             if (solution != "default") {
                 char* end = nullptr;
                 const long value = std::strtol(solution.c_str(), &end, 10);
@@ -84,8 +87,8 @@ public:
                 parsed.solution = (int) value;
             }
             for (const auto& existing : rows_) {
-                if (existing.n == parsed.n && existing.k == parsed.k && existing.ldy == parsed.ldy &&
-                    existing.t_bucket == parsed.t_bucket) {
+                if (existing.f16_compute == parsed.f16_compute && existing.n == parsed.n && existing.k == parsed.k &&
+                    existing.ldy == parsed.ldy && existing.t_bucket == parsed.t_bucket) {
                     err = "duplicate rocBLAS tuning key at line " + std::to_string(line_number);
                     return false;
                 }
@@ -102,11 +105,11 @@ public:
     /// The row of this shape whose token bucket is nearest to t (the smaller bucket on a tie); null when the shape
     /// has no row at all (never measured).  A `default` row says the default kernel measured best there, so a tuned
     /// neighbour's solution reaches no further than halfway to it.
-    const Row* closest(int n, int k, int ldy, int t) const {
+    const Row* closest(int n, int k, int ldy, int t, bool f16_compute = false) const {
         const Row* best = nullptr;
         int64_t best_distance = std::numeric_limits<int64_t>::max();
         for (const auto& row : rows_) {
-            if (row.n != n || row.k != k || row.ldy != ldy) continue;
+            if (row.f16_compute != f16_compute || row.n != n || row.k != k || row.ldy != ldy) continue;
             const int64_t distance = row.t_bucket >= t ? int64_t(row.t_bucket) - t : int64_t(t) - row.t_bucket;
             if (distance < best_distance || (distance == best_distance && row.t_bucket < best->t_bucket)) {
                 best = &row;

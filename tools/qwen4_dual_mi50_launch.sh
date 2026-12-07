@@ -74,8 +74,28 @@ if [ -n "$(ss -H -lnt "sport = :${PORT}")" ]; then
     exit 1
 fi
 
+# Disjoint physical-core pinning for T5810 Xeon E5-1650 v3 (6C/12T: cores 0-2 = CPUs 0-2,6-8;
+# cores 3-5 = CPUs 3-5,9-11) prevents both engines' CPU pools and HTTP loops from colliding on Core 0.
+# Override via STRATA_QWEN4_CPUS=<list> or disable with STRATA_QWEN4_CPUS=none.
+PIN_CPUS="${STRATA_QWEN4_CPUS:-}"
+if [ -z "$PIN_CPUS" ]; then
+    case "$PORT" in
+        8081) PIN_CPUS="0-2,6-8" ;;
+        8082) PIN_CPUS="3-5,9-11" ;;
+    esac
+fi
+
 # Private-LAN deployment intentionally has no API key. Never set HSA_OVERRIDE_GFX_VERSION.
 unset HSA_OVERRIDE_GFX_VERSION STRATA_API_KEY
+if [ -n "$PIN_CPUS" ] && [ "$PIN_CPUS" != "none" ] && command -v taskset >/dev/null 2>&1; then
+    printf 'Pinning Qwen4 port %s to CPUs %s\n' "$PORT" "$PIN_CPUS" >&2
+    exec taskset -c "$PIN_CPUS" "$ROOT/terminal/.venv/bin/python" "$ROOT/terminal/serve/server.py" \
+        --engine strata \
+        --config "$CONFIG" \
+        --host 0.0.0.0 \
+        --port "$PORT" \
+        "$@"
+fi
 exec "$ROOT/terminal/.venv/bin/python" "$ROOT/terminal/serve/server.py" \
     --engine strata \
     --config "$CONFIG" \

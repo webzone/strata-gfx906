@@ -1,0 +1,37 @@
+=== PID 3182823 ===
+/home/chris/dev/strata-gfx906/build-q4lite-rocm10/strata --serve --pack /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/pack-trunk40 --native /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/qwen4-35b-a3b-ud-q4_k_xl-trunk40.gguf --native-dense-gguf /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/qwen4-35b-a3b-ud-q4_k_xl-trunk40.gguf --ple-gguf /dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf --ple-io ram --mmap-experts --expert-profile /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/expert-profile.bin --expert-cache auto --max-context 262144 --kv int8 --kv-resident 131072 --pool-workers 2 --prefill 8192 --no-prefill-borrow --lookup-chain 2 --suffix-draft 0 --prompt-cache 6 --adapt-every 0 --pcie-frac 0 --vram-reserve-mib 448 --conversation-cache-mib 32768 --conversation-cache-slots 32 --conversation-cache-min-free-mib 8192 --conversation-cache-min-tokens 256 --spec 8 --draft dflash2 --draft-model /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/dflash2/qwen4-35b-a3b-dflash2.q4_0-selq4.pack --draft-fallback none --mtp-draft-vocab /home/chris/dev/strata-gfx906/terminal/data/draft_vocab_en.bin --draft-conf 0.55 --draft-tap block-input 
+pid 3182823's current affinity list: 0
+75c5f476c000-75c8a3200000 r--p 00000000 00:1a 17114                      /dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf
+Size:           11250256 kB
+Rss:            11250256 kB
+Pss:             5625128 kB
+=== PID 3182824 ===
+/home/chris/dev/strata-gfx906/build-q4lite-rocm10/strata --serve --pack /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/pack-trunk40 --native /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/qwen4-35b-a3b-ud-q4_k_xl-trunk40.gguf --native-dense-gguf /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/qwen4-35b-a3b-ud-q4_k_xl-trunk40.gguf --ple-gguf /dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf --ple-io ram --mmap-experts --expert-profile /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/expert-profile.bin --expert-cache auto --max-context 262144 --kv int8 --kv-resident 131072 --pool-workers 2 --prefill 8192 --no-prefill-borrow --lookup-chain 2 --suffix-draft 0 --prompt-cache 6 --adapt-every 0 --pcie-frac 0 --vram-reserve-mib 448 --conversation-cache-mib 32768 --conversation-cache-slots 32 --conversation-cache-min-free-mib 8192 --conversation-cache-min-tokens 256 --spec 8 --draft dflash2 --draft-model /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/dflash2/qwen4-35b-a3b-dflash2.q4_0-selq4.pack --draft-fallback none --mtp-draft-vocab /home/chris/dev/strata-gfx906/terminal/data/draft_vocab_en.bin --draft-conf 0.55 --draft-tap block-input 
+pid 3182824's current affinity list: 3
+78c43bb6c000-78c6ea600000 r--p 00000000 00:1a 17114                      /dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf
+Size:           11250256 kB
+Rss:            11250256 kB
+Pss:             5625128 kB
+=== free -h ===
+               total        used        free      shared  buff/cache   available
+Mem:           107Gi        28Gi       714Mi        17Gi        97Gi        79Gi
+Swap:          4.0Gi       460Mi       3.6Gi
+=== rocm-smi ===
+
+
+============================ ROCm System Management Interface ============================
+====================================== Temperature =======================================
+GPU[0]		: Temperature (Sensor edge) (C): 42.0
+GPU[0]		: Temperature (Sensor junction) (C): 43.0
+GPU[0]		: Temperature (Sensor memory) (C): 43.0
+GPU[1]		: Temperature (Sensor edge) (C): 27.0
+GPU[1]		: Temperature (Sensor junction) (C): 27.0
+GPU[1]		: Temperature (Sensor memory) (C): 29.0
+==========================================================================================
+================================== Memory Usage (Bytes) ==================================
+GPU[0]		: VRAM Total Memory (B): 34342961152
+GPU[0]		: VRAM Total Used Memory (B): 30635085824
+GPU[1]		: VRAM Total Memory (B): 34342961152
+GPU[1]		: VRAM Total Used Memory (B): 30605168640
+==========================================================================================
+================================== End of ROCm SMI Log ===================================

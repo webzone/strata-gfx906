@@ -1,0 +1,3 @@
+b16fa86f4bf71c520a8802a4e1bca3e930ce93260028c2071ee0ab3f84fa4461  build-q4lite-rocm10/strata
+d6676db4a3979dc9ab930a7caec7c83928e9063f259180e05d90ca2d3b48e629  models/qwen4-ud-q4_k_xl/dflash2/qwen4-35b-a3b-dflash2.q4_0-selq4.pack
+85c55c7a4d1be795b9df93c6806773b8ac8b8e91d10040a483439d30258499dd  terminal/tools/hip/gfx906-rocblas-5.6.0.8d1ae90eff7-f16c.txt

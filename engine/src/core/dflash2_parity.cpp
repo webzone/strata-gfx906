@@ -22,12 +22,15 @@ using strata::core::Dflash2Drafter;
 int main(int argc, char** argv) {
     if (argc < 3) { std::fprintf(stderr, "usage: dflash2_parity <pack> <case.bin> [rounds]\n"); return 2; }
     const int rounds = argc > 3 ? std::atoi(argv[3]) : 20;
+    std::string err;
+    Dflash2Drafter d;
+    if (!d.load(argv[1], 0, err)) { std::fprintf(stderr, "load: %s\n", err.c_str()); return 1; }
     std::FILE* f = std::fopen(argv[2], "rb");
     if (!f) { std::fprintf(stderr, "cannot open %s\n", argv[2]); return 2; }
     int32_t hdr[4];
     if (std::fread(hdr, 4, 4, f) != 4) return 2;
     const int n_ctx = hdr[0], anchor = hdr[1], vp = hdr[2];
-    const int H = 2560, tapn = 5 * H;
+    const int H = d.n_embd(), tapn = d.n_taps() * H;
     std::vector<float> taps((size_t) n_ctx * tapn), emb(2 * H), fn_ref(8 * H);
     std::vector<int32_t> dvocab(vp), tok_ref(7);
     std::vector<float> prob_ref(7);
@@ -38,10 +41,6 @@ int main(int argc, char** argv) {
               std::fread(tok_ref.data(), 4, 7, f) == 7 && std::fread(prob_ref.data(), 4, 7, f) == 7 && std::fread(fn_ref.data(), 4, fn_ref.size(), f) == fn_ref.size();
     std::fclose(f);
     if (!ok) { std::fprintf(stderr, "case file is cut short\n"); return 2; }
-
-    std::string err;
-    Dflash2Drafter d;
-    if (!d.load(argv[1], 0, err)) { std::fprintf(stderr, "load: %s\n", err.c_str()); return 1; }
     float *d_taps = nullptr, *d_emb = nullptr;
     uint8_t* d_head = nullptr;
     cudaMalloc((void**) &d_taps, taps.size() * 4);

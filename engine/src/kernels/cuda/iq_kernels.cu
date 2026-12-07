@@ -7050,7 +7050,9 @@ void native_expert_i8(const NativeExpertLayout& L, const unsigned long long* grp
     const bool h_ok = vo.on && i8h_type(L.gu_type) && i8h_type(L.d_type) && L.n_ff % 32 == 0 && L.n_embd % 64 == 0;
 #endif
     if (tm == 5 && !h_ok) tm = 4;
-    if (tm != 5) tm = tm <= 2 ? 2 : tm == 3 ? 3 : tm >= 8 && b_ok && i8_tile8_type(L.gu_type) && i8_tile8_type(L.d_type) ? 8 : 4;   // (the K-quants and Q5_1 have no tile 8)
+    static const bool kq_t8 = i8_env_int("STRATA_I8_KQUANT_T8", 0) != 0;   // opt-in: Variant B (128x128 tile 8) for Q4_K / Q5_K / Q6_K on 64 KB LDS GPUs (e.g. MI50 gfx906)
+    const auto t8_ok = [&](int t) { return i8_tile8_type(t) || (kq_t8 && (t == 12 || t == 13 || t == 14)); };
+    if (tm != 5) tm = tm <= 2 ? 2 : tm == 3 ? 3 : tm >= 8 && b_ok && t8_ok(L.gu_type) && t8_ok(L.d_type) ? 8 : 4;   // (Q5_1 and non-opt-in K-quants have no tile 8)
     // Volta (i8_expert_rule.hpp, i8_tile_two_blocks): the big-grid formats read their grid from global memory, and the pick is lowered to the largest tile that keeps two blocks
     // per multiprocessor (a tile set by STRATA_I8_TM is kept; STRATA_I8_SM70=0 turns both off)
     bool gg = vo.on && i8_gg_type(L.gu_type);

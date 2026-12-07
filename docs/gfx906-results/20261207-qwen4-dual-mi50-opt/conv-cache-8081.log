@@ -1,0 +1,10 @@
+strata serve: conversation cache: no SSD tier: no data folder (--pack is not under <data>/packs; --conversation-spill-dir sets one)
+strata serve: conversation cache: skip parking (28 tokens, below the 256 minimum; parked=0)
+strata serve: conversation cache: parked 315 tokens in 23.8 ms; parked=1 bytes=136105008 evictions=0 snapshot_bytes=136105008 reused_kv_bytes=0
+strata serve: conversation cache: parked 309 tokens in 23.1 ms; parked=2 bytes=272162608 evictions=0 snapshot_bytes=136057600 reused_kv_bytes=0
+strata serve: conversation cache: parked 312 tokens in 25.7 ms; parked=3 bytes=408225352 evictions=0 snapshot_bytes=136062744 reused_kv_bytes=0
+strata serve: conversation cache: parked 11255 tokens in 54.3 ms; parked=4 bytes=673948448 evictions=0 snapshot_bytes=265723096 reused_kv_bytes=0
+strata serve: conversation cache: parked 22557 tokens in 126.6 ms; parked=5 bytes=1139846236 evictions=0 snapshot_bytes=465897788 reused_kv_bytes=0
+strata serve: conversation cache: parked 10939 tokens in 63.3 ms; parked=6 bytes=1401847216 evictions=0 snapshot_bytes=262000980 reused_kv_bytes=0
+strata serve: conversation cache: parked 1921 tokens in 51.9 ms; parked=6 bytes=1295003812 evictions=0 snapshot_bytes=155157576 reused_kv_bytes=0
+strata serve: conversation cache: restored 10939 tokens (live) in 28.9 ms; parked=6 bytes=1424580768

@@ -552,7 +552,7 @@ struct RocBlasState {
     rocblas_handle handle = nullptr;
     strata::prefill::rocblas_tuning::Table table;
     struct Pick { bool tuned = false; int solution = 0; int refusals = 0; };
-    std::map<std::tuple<int, int, int, int>, Pick> cache;   // (T, N, K, ldy) -> the solution to run, or the default
+    std::map<std::tuple<int, int, int, int, int>, Pick> cache;   // (T, N, K, ldy, f16c) -> the solution to run, or the default
     uint64_t tuned_launches = 0;
     uint64_t fallbacks = 0;
 
@@ -617,6 +617,15 @@ std::unique_ptr<RocBlasState> create_rocblas_state(void* stream) {
                                    tiny, rocblas_datatype_f16_r, 64, tiny + 64 * 64, rocblas_datatype_f16_r, 64, &zero,
                                    tiny + 2 * 64 * 64, rocblas_datatype_f16_r, 128, tiny + 2 * 64 * 64,
                                    rocblas_datatype_f16_r, 128, rocblas_datatype_f32_r, rocblas_gemm_algo_standard, 0, 0);
+#if defined(STRATA_HIP_GFX906)
+            {
+                const __half h1 = __float2half(1.0f), h0 = __float2half(0.0f);
+                (void) rocblas_gemm_ex(state->handle, rocblas_operation_transpose, rocblas_operation_none, 64, 64, 64, &h1,
+                                       tiny, rocblas_datatype_f16_r, 64, tiny + 64 * 64, rocblas_datatype_f16_r, 64, &h0,
+                                       tiny + 2 * 64 * 64, rocblas_datatype_f16_r, 128, tiny + 2 * 64 * 64,
+                                       rocblas_datatype_f16_r, 128, rocblas_datatype_f16_r, rocblas_gemm_algo_standard, 0, 0);
+            }
+#endif
             (void) hipStreamSynchronize((hipStream_t) stream);
             (void) hipFree(tiny);
         }
@@ -631,34 +640,44 @@ std::unique_ptr<RocBlasState> create_rocblas_state(void* stream) {
 // Gemm::f16_inplace's product through the table's solution for its shape.  False when the shape has no row, or the
 // launch was refused (then the default kernel runs, and for that shape from now on).
 bool try_rocblas_f16o(void* opaque_state, const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N,
-                      int64_t K, int64_t ldy) {
+                      int64_t K, int64_t ldy, bool f16_compute = false) {
     auto* state = static_cast<RocBlasState*>(opaque_state);
     if (!state || T <= 0 || N <= 0 || K <= 0 || T > INT_MAX || N > INT_MAX || K > INT_MAX || ldy > INT_MAX / 2) return false;
-    const auto key = std::make_tuple((int) T, (int) N, (int) K, (int) ldy);
+    const auto key = std::make_tuple((int) T, (int) N, (int) K, (int) ldy, f16_compute ? 1 : 0);
     auto it = state->cache.find(key);
     if (it == state->cache.end()) {
         RocBlasState::Pick pick;
-        if (const auto* row = state->table.closest((int) N, (int) K, (int) ldy, (int) T); row && row->tuned) {
+        if (const auto* row = state->table.closest((int) N, (int) K, (int) ldy, (int) T, f16_compute); row && row->tuned) {
             pick.tuned = true;
             pick.solution = row->solution;
         }
         if (std::getenv("STRATA_ROCBLAS_VERBOSE")) {
             if (pick.tuned)
-                std::fprintf(stderr, "prefill gemm: rocBLAS solution %d for T=%lld N=%lld K=%lld ldy=%lld\n",
-                             pick.solution, (long long) T, (long long) N, (long long) K, (long long) ldy);
+                std::fprintf(stderr, "prefill gemm: rocBLAS %s solution %d for T=%lld N=%lld K=%lld ldy=%lld\n",
+                             f16_compute ? "f16c" : "f16o", pick.solution, (long long) T, (long long) N, (long long) K, (long long) ldy);
             else
-                std::fprintf(stderr, "prefill gemm: rocBLAS default kernel; no row for T=%lld N=%lld K=%lld ldy=%lld\n",
-                             (long long) T, (long long) N, (long long) K, (long long) ldy);
+                std::fprintf(stderr, "prefill gemm: rocBLAS %s default kernel; no row for T=%lld N=%lld K=%lld ldy=%lld\n",
+                             f16_compute ? "f16c" : "f16o", (long long) T, (long long) N, (long long) K, (long long) ldy);
         }
         it = state->cache.emplace(key, pick).first;
     }
     if (!it->second.tuned) return false;
-    const float one = 1.0f, zero = 0.0f;
-    const rocblas_status status = rocblas_gemm_ex(
-        state->handle, rocblas_operation_transpose, rocblas_operation_none, (int) N, (int) T, (int) K, &one, W,
-        rocblas_datatype_f16_r, (int) K, X, rocblas_datatype_f16_r, (int) K, &zero, Y, rocblas_datatype_f16_r,
-        (int) (2 * ldy), Y, rocblas_datatype_f16_r, (int) (2 * ldy), rocblas_datatype_f32_r,
-        rocblas_gemm_algo_solution_index, it->second.solution, 0);
+    rocblas_status status = rocblas_status_internal_error;
+    if (f16_compute) {
+        const __half h1 = __float2half(1.0f), h0 = __float2half(0.0f);
+        status = rocblas_gemm_ex(
+            state->handle, rocblas_operation_transpose, rocblas_operation_none, (int) N, (int) T, (int) K, &h1, W,
+            rocblas_datatype_f16_r, (int) K, X, rocblas_datatype_f16_r, (int) K, &h0, Y, rocblas_datatype_f16_r,
+            (int) (2 * ldy), Y, rocblas_datatype_f16_r, (int) (2 * ldy), rocblas_datatype_f16_r,
+            rocblas_gemm_algo_solution_index, it->second.solution, 0);
+    } else {
+        const float one = 1.0f, zero = 0.0f;
+        status = rocblas_gemm_ex(
+            state->handle, rocblas_operation_transpose, rocblas_operation_none, (int) N, (int) T, (int) K, &one, W,
+            rocblas_datatype_f16_r, (int) K, X, rocblas_datatype_f16_r, (int) K, &zero, Y, rocblas_datatype_f16_r,
+            (int) (2 * ldy), Y, rocblas_datatype_f16_r, (int) (2 * ldy), rocblas_datatype_f32_r,
+            rocblas_gemm_algo_solution_index, it->second.solution, 0);
+    }
     if (status == rocblas_status_success) {
         ++state->tuned_launches;
         return true;
@@ -1450,11 +1469,11 @@ void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, i
     if (f16_io_ && beta == 0.0f) { f16_inplace(X, W, Y, T, N, K, ldy); return; }
 #if defined(STRATA_HIP_GFX906)
     if (const int hm = (beta == 0.0f && !f16_io_) ? hgemm_gfx906_mode() : 0;
-        hm > 0 && gfx906::can_widen_rows_f16_inplace(N, ldy, Y)) {
+        hm > 0 && (gfx906::can_widen_rows_f16_inplace(N, ldy, Y) || (N >= 4 && ldy >= N))) {
         const float fone = 1.0f, fzero = 0.0f;
         const int chk = hgemm_gfx906_check();
         unsigned long long* nf_ptr = hgemm_gfx906_nf_ptr(chk);
-        if (!from_native && hm >= 3) {
+        if (!from_native && hm >= 3 && gfx906::can_widen_rows_f16_inplace(N, ldy, Y)) {
             if (int S = hgemm_gfx906_moe_splitk(hm, T, N, K); S > 1) {
                 const bool ws_ok = workspace_ != nullptr && (((uintptr_t) workspace_ & 15u) == 0);
                 while (S > 1 && (!ws_ok || (K % S) != 0 || (size_t) S * (size_t) N * (size_t) T * 2 > ws_bytes_)) S >>= 1;
@@ -1491,20 +1510,30 @@ void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, i
             said_h = true;
             std::fprintf(stderr, "prefill gemm: MI50 (gfx906) FP16-out GEMM + vectorized widen active (STRATA_HGEMM_GFX906=%d)\n", hm);
         }
-        if (hm == 2) {
-            const __half ha1 = __float2half(1.0f), hb0 = __float2half(0.0f);
-            ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &ha1, W,
-                            CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &hb0, Y, CUDA_R_16F, (int) (2 * ldy),
-                            CUBLAS_COMPUTE_16F, CUBLAS_GEMM_DEFAULT),
-               "hipblasGemmEx f16-compute (STRATA_HGEMM_GFX906=2)");
-        } else {
-            ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &fone, W,
-                            CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &fzero, Y, CUDA_R_16F, (int) (2 * ldy),
-                            CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT),
-               "hipblasGemmEx f16-out (STRATA_HGEMM_GFX906)");
+        const bool use_f16c = (hm == 2);
+        bool done = false;
+#if defined(STRATA_ROCBLAS_AVAILABLE)
+        done = try_rocblas_f16o(rocblas_state_, X, W, Y, T, N, K, ldy, use_f16c);
+#endif
+        if (!done) {
+            if (use_f16c) {
+                const __half ha1 = __float2half(1.0f), hb0 = __float2half(0.0f);
+                ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &ha1, W,
+                                CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &hb0, Y, CUDA_R_16F, (int) (2 * ldy),
+                                CUBLAS_COMPUTE_16F, CUBLAS_GEMM_DEFAULT),
+                   "hipblasGemmEx f16-compute (STRATA_HGEMM_GFX906=2)");
+            } else {
+                ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &fone, W,
+                                CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &fzero, Y, CUDA_R_16F, (int) (2 * ldy),
+                                CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT),
+                   "hipblasGemmEx f16-out (STRATA_HGEMM_GFX906)");
+            }
+            STRATA_ABSORB_HIPBLAS_STICKY("hipblasGemmEx (STRATA_HGEMM_GFX906)");
         }
-        STRATA_ABSORB_HIPBLAS_STICKY("hipblasGemmEx (STRATA_HGEMM_GFX906)");
-        gfx906::launch_widen_rows_f16_inplace(Y, T, N, ldy, (hipStream_t) stream_, chk, nf_ptr);
+        if (gfx906::can_widen_rows_f16_inplace(N, ldy, Y))
+            gfx906::launch_widen_rows_f16_inplace(Y, T, N, ldy, (hipStream_t) stream_, chk, nf_ptr);
+        else
+            widen_rows_f16<<<(unsigned) T, 256, 0, (cudaStream_t) stream_>>>(Y, N, ldy, 0);
         return;
     }
 #endif

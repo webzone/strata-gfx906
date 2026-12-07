@@ -54,6 +54,7 @@ struct Options {
     std::string tuning_out;
     double min_gain = 1.05;
     bool explicit_shapes = false;
+    bool f16_compute = false;
 };
 struct Err { double rel_l2 = 0, max_abs = 0; bool finite = true, ok = true; size_t padding_writes = 0; };
 struct Row { Shape s; bool tuned; int solution; float default_ms, best_ms; };
@@ -81,7 +82,7 @@ int positive(const std::string& s, const char* label) {
     return (int) v;
 }
 void usage(const char* p) {
-    std::printf("Usage: %s [--case T,N,K,ldy]... [--tokens T1,T2,...] [--min-gain 1.05] [--tuning-out PATH]\n", p);
+    std::printf("Usage: %s [--case T,N,K,ldy]... [--tokens T1,T2,...] [--compute f32|f16] [--min-gain 1.05] [--tuning-out PATH]\n", p);
     std::printf("Defaults: the engine's 14 FP16 dense shapes (N K ldy as the engine calls them) at T = 256 ... 16384.\n");
 }
 Options options(int argc, char** argv) {
@@ -103,6 +104,12 @@ Options options(int argc, char** argv) {
             o.tokens.clear();
             for (const auto& x : csv(next())) o.tokens.push_back(positive(x, "token bucket"));
         } else if (a == "--min-gain") { o.min_gain = std::atof(next().c_str()); if (o.min_gain < 1.0) o.min_gain = 1.0; }
+        else if (a == "--compute") {
+            const std::string m = next();
+            if (m == "f16") o.f16_compute = true;
+            else if (m == "f32") o.f16_compute = false;
+            else { std::fprintf(stderr, "invalid --compute (expected f32 or f16): %s\n", m.c_str()); std::exit(2); }
+        }
         else if (a == "--tuning-out") o.tuning_out = next();
         else { std::fprintf(stderr, "unknown option: %s\n", a.c_str()); usage(argv[0]); std::exit(2); }
     }
@@ -179,13 +186,17 @@ int main(int argc, char** argv) {
         Buffer da(na * 2), db(nb * 2), dc(nc * 2);
         HIP_CHECK(hipMemcpy(da.p, ha.data(), na * 2, hipMemcpyHostToDevice));
         HIP_CHECK(hipMemcpy(db.p, hb.data(), nb * 2, hipMemcpyHostToDevice));
-        const float alpha = 1.0f, beta = 0.0f;
-        // the engine's call (Gemm::f16_inplace): C[N x T] = W^T . X, FP16 out, ldc = 2 * ldy halves
+        const float alpha_f = 1.0f, beta_f = 0.0f;
+        const __half alpha_h = __float2half(1.0f), beta_h = __float2half(0.0f);
+        const void* alpha_p = o.f16_compute ? (const void*) &alpha_h : (const void*) &alpha_f;
+        const void* beta_p = o.f16_compute ? (const void*) &beta_h : (const void*) &beta_f;
+        const rocblas_datatype compute_dt = o.f16_compute ? rocblas_datatype_f16_r : rocblas_datatype_f32_r;
+        // the engine's call (Gemm::f16_inplace / gfx906 f16_impl): C[N x T] = W^T . X, FP16 out, ldc = 2 * ldy halves
         auto gemm = [&](rocblas_gemm_algo algo, int32_t sol) {
-            return rocblas_gemm_ex(h, rocblas_operation_transpose, rocblas_operation_none, s.n, s.t, s.k, &alpha,
-                                   da.p, rocblas_datatype_f16_r, s.k, db.p, rocblas_datatype_f16_r, s.k, &beta, dc.p,
+            return rocblas_gemm_ex(h, rocblas_operation_transpose, rocblas_operation_none, s.n, s.t, s.k, alpha_p,
+                                   da.p, rocblas_datatype_f16_r, s.k, db.p, rocblas_datatype_f16_r, s.k, beta_p, dc.p,
                                    rocblas_datatype_f16_r, (int) ldc, dc.p, rocblas_datatype_f16_r, (int) ldc,
-                                   rocblas_datatype_f32_r, algo, sol, 0);
+                                   compute_dt, algo, sol, 0);
         };
         bool ok = true;
         HIP_CHECK(hipMemcpy(dc.p, canary.data(), nc * 2, hipMemcpyHostToDevice));
@@ -201,9 +212,9 @@ int main(int argc, char** argv) {
         rocblas_int count = 0;
         auto solutions = [&](rocblas_int* list, rocblas_int* n) {
             return rocblas_gemm_ex_get_solutions(h, rocblas_operation_transpose, rocblas_operation_none, s.n, s.t, s.k,
-                                                 &alpha, da.p, rocblas_datatype_f16_r, s.k, db.p, rocblas_datatype_f16_r,
-                                                 s.k, &beta, dc.p, rocblas_datatype_f16_r, (int) ldc, dc.p,
-                                                 rocblas_datatype_f16_r, (int) ldc, rocblas_datatype_f32_r,
+                                                 alpha_p, da.p, rocblas_datatype_f16_r, s.k, db.p, rocblas_datatype_f16_r,
+                                                 s.k, beta_p, dc.p, rocblas_datatype_f16_r, (int) ldc, dc.p,
+                                                 rocblas_datatype_f16_r, (int) ldc, compute_dt,
                                                  rocblas_gemm_algo_solution_index, 0, list, n);
         };
         if (solutions(nullptr, &count) != rocblas_status_success || count <= 0) {
@@ -238,9 +249,9 @@ int main(int argc, char** argv) {
             for (int tn : {s.t - 1, s.t - 37, s.t - 63, s.t / 2 + 1}) {
                 if (tn < 1) continue;
                 const rocblas_status st = rocblas_gemm_ex(
-                    h, rocblas_operation_transpose, rocblas_operation_none, s.n, tn, s.k, &alpha, da.p,
-                    rocblas_datatype_f16_r, s.k, db.p, rocblas_datatype_f16_r, s.k, &beta, dc.p, rocblas_datatype_f16_r,
-                    (int) ldc, dc.p, rocblas_datatype_f16_r, (int) ldc, rocblas_datatype_f32_r,
+                    h, rocblas_operation_transpose, rocblas_operation_none, s.n, tn, s.k, alpha_p, da.p,
+                    rocblas_datatype_f16_r, s.k, db.p, rocblas_datatype_f16_r, s.k, beta_p, dc.p, rocblas_datatype_f16_r,
+                    (int) ldc, dc.p, rocblas_datatype_f16_r, (int) ldc, compute_dt,
                     rocblas_gemm_algo_solution_index, id, 0);
                 if (st != rocblas_status_success) { accepts_neighbors = false; break; }
             }
@@ -267,13 +278,14 @@ int main(int argc, char** argv) {
     if (!o.tuning_out.empty()) {
         std::ofstream f(o.tuning_out);
         if (!f) { std::fprintf(stderr, "cannot write tuning output: %s\n", o.tuning_out.c_str()); return 2; }
+        const char* row_type = o.f16_compute ? "f16c" : "f16o";
         f << "# rocBLAS solution indices for the prompt path's FP16-out GEMMs; valid for this architecture and rocBLAS build only\n";
-        f << "# rows: type N K ldy T solution   (type f16o: FP16 in, FP16 out, FP32 compute; Gemm::f16_inplace)\n";
+        f << "# rows: type N K ldy T solution   (f16o: FP32 compute; f16c: FP16 compute on gfx906)\n";
         f << "# solution: rocBLAS's solution index, or `default` where its own choice measured best at that bucket\n";
         f << "STRATA_ROCBLAS_TUNING_V1 " << arch << " " << ver << "\n";
         size_t tuned = 0;
         for (const auto& r : rows) {
-            f << "f16o " << r.s.n << " " << r.s.k << " " << r.s.ldy << " " << r.s.t << " ";
+            f << row_type << " " << r.s.n << " " << r.s.k << " " << r.s.ldy << " " << r.s.t << " ";
             if (r.tuned) { f << r.solution << "   # " << r.default_ms << " ms -> " << r.best_ms << " ms\n"; ++tuned; }
             else f << "default   # " << r.default_ms << " ms\n";
         }

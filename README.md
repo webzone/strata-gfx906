@@ -4,25 +4,32 @@
 2026-12-06; engine version `0.1.75.2`, upstream's `MIN_ENGINE` `(0, 1, 46)`, Terminal and app 0.2.28,
 Control `0.1.75.2`). The merge and installation records are in [docs/GFX906.md](docs/GFX906.md).
 
-**Running on T5810:** from 2026-12-06 the T5810 serves **Qwen4-35B-A3B (`UD-Q4_K_XL`)** as two independent
-single-MI50 HTTP services — GPU 0 on `0.0.0.0:8081` (`run-qwen4-g0-8081.json`) and GPU 1 on `0.0.0.0:8082`
-(`run-qwen4-g1-8082.json`) — running the fork's `q4_lite` build `build-q4lite-rocm10/strata` `0.1.75.2` (ROCm 7.10,
-SHA-256 `73e94728…`, all 10,240/10,240 experts 100% resident in each card's 32 GiB HBM2 at 262,144 int8 context
-with Q8_0 MTP) while sharing **one physical 10.73 GiB (11.52 GB) RAM copy** of the Qwen4 `IQ4_NL` PLE/n-gram table
-at `/dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf` (`Pss = 5,625,128 kB` per process, `Private = 0 kB`, total host RAM
-used `19 / 107 GiB`). See [docs/GFX906.md](docs/GFX906.md).
+**Running on T5810:** from 2026-12-07 the T5810 serves **Qwen4-35B-A3B (`UD-Q4_K_XL`)** as two independent
+single-MI50 HTTP services — GPU 0 on `0.0.0.0:8081` (`run-qwen4-g0-8081.json`, pinned to physical cores `0-2,6-8`)
+and GPU 1 on `0.0.0.0:8082` (`run-qwen4-g1-8082.json`, pinned to physical cores `3-5,9-11`) — running the fork's
+optimized `q4_lite` build `build-q4lite-rocm10/strata` `0.1.75.2` (ROCm 7.10, SHA-256 `b16fa86f…`, all
+10,240/10,240 experts 100% resident in each card's 32 GiB HBM2 at 262,144 int8 context / `--kv-resident 131072` with
+`--prefill 8192`, `16:2` Qwen4 DFlash2 `spec=8` / `conf=0.55`, MI50 `f16c` rocBLAS solution table, and `128x128`
+tile-8 K-quant `i8b_kernel`), sharing **one physical 10.73 GiB (11.52 GB) RAM copy** of the Qwen4 `IQ4_NL` PLE/n-gram
+table at `/dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf` (`Pss = 5,625,128 kB` per process, `Private = 0 kB`) plus **64 GiB
+total Conversation Cache RAM** (`32 GiB` / `32` slots per card; host RAM `28 / 107 GiB` used, `79 GiB` available).
+See [docs/GFX906.md](docs/GFX906.md).
 
 **Key features in this release:**
 - **Concurrent execution:** Multi-slot concurrent request batching and decoding across independent context sequences.
 - **GPU vision:** Experimental gfx906 HIP GPU-accelerated image encoding (`--vision gpu`) alongside upstream CPU fallback.
-- **Measured on T5810 dual MI50 (v0.1.75.2 `q4_lite`, ROCm 7.10, `Qwen4-35B-A3B-UD-Q4_K_XL`, 2026-12-06,
-  independent GPU 0 `:8081` + GPU 1 `:8082` sharing one 11.52 GB RAM n-gram table, 262K int8 KV + MTP `spec=4`):**
-  solo greedy decode reaches **100.20 tok/s** on `:8081` and **99.50 tok/s** on `:8082` (byte-identical 256-token
-  outputs, 83.9% MTP acceptance); simultaneous dual-MI50 decode aggregates **160.00 tok/s** sum (**140.09 tok/s**
-  wall). Simultaneous cold prefill (`cached_tokens: 0`) runs at **1,074.9 tok/s real** (`:8081`, 7,204 new tokens)
-  and **1,074.7 tok/s real** (`:8082`, 7,985 new tokens), aggregating **2,149.6 tok/s** sum (**1,943.6 tok/s**
-  wall). A warm follow-up turn on `:8081` (99.7% K/V reuse, 7,258 prompt = 7,235 reused + 23 new in `194.2 ms`) is
-  accepted at **37,373.8 tok/s effective** (acceptance speed, not compute throughput) and **118.4 tok/s real**. See
+- **Measured on T5810 dual MI50 (v0.1.75.2 `q4_lite`, ROCm 7.10, `Qwen4-35B-A3B-UD-Q4_K_XL`, 2026-12-07,
+  independent GPU 0 `:8081` + GPU 1 `:8082`, disjoint physical CPU cores, shared 11.52 GB RAM n-gram table, 64 GiB
+  Conversation Cache RAM, 262K int8 KV / 128K resident + Qwen4 `16:2` DFlash2 `spec=8` `conf=0.55` + MI50 `f16c`
+  rocBLAS table + K-quant tile-8 `i8b_kernel`):**
+  solo greedy decode reaches **137.60 tok/s** (`:8081`) / **138.50 tok/s** (`:8082`) on C++17 code and **111.20–111.40
+  tok/s** on prose (byte-identical outputs across cards); simultaneous dual-MI50 decode aggregates **256.40 tok/s** sum
+  (**200.13 tok/s** wall) on mixed coding prompts and **225.10 tok/s** sum (**188.43 tok/s** wall) on matched SPSC
+  prompts. Cold 1-chunk ~8K prefill (`cached_tokens: 0`) reaches **1,528.3 tok/s real** solo (`:8081`, 7,919 new tok)
+  and **3,042.8 tok/s sum** (**2,957.2 tok/s** wall; `1,527.0` + `1,515.8`) simultaneously across both MI50s; sustained
+  11K–22.5K cold prefill holds **1,491.7–1,492.5 tok/s real**. A warm Turn 2 restored from Conversation Cache RAM
+  (`10,939` tokens restored in `28.9 ms`, `10,967` total = `10,939` reused + `28` new in `250.0 ms`) runs at
+  **43,868.0 tok/s effective** (acceptance speed only, not compute throughput) and **112.0 tok/s real**. See
   [MI50 workload results](#mi50-workload-results).
 - **Archived dual-MI50 Qwen3.8-Flash-Next (v0.1.42, ROCm 10, IQ3_S, 2026-10-10/11):** single-request live traffic
   44.9–67.1 tok/s decode, 601.6 tok/s cold real prefill; 4-concurrent `--batch-groups 2` 87.9 tok/s aggregate decode,
@@ -41,36 +48,27 @@ Qwen3.8-Flash-Next IQ3_S live single-request and four-concurrent measurements) a
 headings in [`docs/GFX906.md`](docs/GFX906.md). Each entry names its decode rate and both prefill rates (**real**
 new tokens/s with `cached_tokens: 0` vs **effective** whole prompt/prompt phase).
 
-### Current observation — v0.1.75.2 (`q4_lite`) on ROCm 7.10: dual-MI50 independent `:8081` & `:8082` with shared RAM n-gram table (2026-12-06, `Qwen4-35B-A3B-UD-Q4_K_XL`)
+### Current observation — v0.1.75.2 (`q4_lite`) on ROCm 7.10: dual-MI50 independent `:8081` & `:8082` with DFlash2, rocBLAS `f16c`, K-quant tile-8, CPU isolation, and 64 GiB Conversation Cache RAM (2026-12-07, `Qwen4-35B-A3B-UD-Q4_K_XL`)
 
-Two independent single-MI50 services on T5810 (`build-q4lite-rocm10/strata` `0.1.75.2`, SHA-256 `73e94728…`,
-`origin/gfx906` commit `a60e1ca41`, ROCm 7.10 `/opt/rocm-10.0/core-10.0`): GPU 0 on `0.0.0.0:8081` and GPU 1 on
-`0.0.0.0:8082`, both serving `unsloth/Qwen4-35B-A3B-GGUF` rev `85a51187…` (`UD-Q4_K_XL` trunk40 + Q8_0 MTP +
-`--max-context 262144 --kv int8 --prefill 2048 --no-prefill-borrow --mmap-experts --spec 4 --spec-min-p 0.5`) with
-the verified `C3` MI50 special-kernel pack (`STRATA_Q4_OPT=1`, `STRATA_KQ_DENSE_GFX906=1`, `STRATA_DEQUANT_SIDE=1`,
-`STRATA_HGEMM_GFX906=1`, `STRATA_QFUSE=1`, `STRATA_LFUSE=1`, `STRATA_SMALL_UNR=3`, `STRATA_EXP_MODE=8`,
-`STRATA_PATTN_GFX906=1`, `STRATA_SELECT_SIMT=2`, `STRATA_SELECT_LONG=1`, `STRATA_SCORES_DX=1`,
-`STRATA_TOPK_MULTI=1`, `STRATA_PLE_COMPACT=1`, `STRATA_PLE_COPY_STREAM=1`, `STRATA_PF_FUSED_KQ=1`,
-`STRATA_KQ256=1`). Both processes share **one 10.73 GiB physical RAM copy** of the `IQ4_NL` PLE/n-gram table at
-`/dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf` (`inode 17114`, `/proc/<pid>/smaps`: `Rss = 11,250,256 kB`,
-`Pss = 5,625,128 kB`, `Private = 0 kB` per PID; host RAM `19 / 107 GiB` used, `88 GiB` available). Each MI50 holds
-**10,240 / 10,240 experts (100% resident)** in VRAM (`31.45 / 34.34 GB`, `2,924 MiB` engine free per card,
-`pcie_frac: 0.00`). Greedy (`temperature: 0`, `reasoning_effort: "off"`), server-reported `timings` and `usage`.
-Raw payloads and kernel proofs: [docs/gfx906-results/20261206-qwen4-dual-mi50](docs/gfx906-results/20261206-qwen4-dual-mi50/README.md).
+Two independent single-MI50 services on T5810 (`build-q4lite-rocm10/strata` `0.1.75.2`, SHA-256 `b16fa86f…`,
+ROCm 7.10 `/opt/rocm-10.0/core-10.0`): GPU 0 on `0.0.0.0:8081` (`taskset -c 0-2,6-8`) and GPU 1 on `0.0.0.0:8082`
+(`taskset -c 3-5,9-11`), both serving `unsloth/Qwen4-35B-A3B-GGUF` rev `85a51187…` (`UD-Q4_K_XL` trunk40 +
+`qwen4-35b-a3b-dflash2.q4_0-selq4.pack` `16:2` DFlash2 `--draft-tap block-input --draft-fallback none --spec 8 --draft-conf 0.55 --lookup-chain 2` + `--max-context 262144 --kv int8 --kv-resident 131072 --prefill 8192 --no-prefill-borrow --mmap-experts --pool-workers 2 --vram-reserve-mib 448` + `--conversation-cache-mib 32768 --conversation-cache-slots 32 --conversation-cache-min-tokens 256 --conversation-cache-min-free-mib 8192`) with MI50 prefill/decode switches (`STRATA_HGEMM_GFX906=2`, `STRATA_ROCBLAS_TUNING=.../gfx906-rocblas-5.6.0.8d1ae90eff7-f16c.txt`, `STRATA_I8_KQUANT_T8=1`, `STRATA_GDN_HEAD=1`, `STRATA_GDN_PP=2`, `STRATA_GDN_NOY=1`, `STRATA_GDN_CONVL2=2`, `STRATA_SELECT_SIMT=3`, `STRATA_DF2_GFX906=1`, `STRATA_DF2_HEAD_Q4=1`, `STRATA_KQ_DENSE_GFX906=1`, `STRATA_Q8_GFX906=1`, `STRATA_Q8_INPLACE=1`, `STRATA_GR_Q8_GFX906=9`, `STRATA_SH_STREAM=1`, `STRATA_TSUM=1`, `STRATA_GR_NORM_FAST=1`, `STRATA_PATTN_GFX906=1`, `STRATA_DEQUANT_SIDE=1`; `STRATA_HIP_PROMPT_F16` stays OFF). Both processes share **one 10.73 GiB physical RAM copy** of `/dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf` (`inode 17114`, `Rss = 11,250,256 kB`, `Pss = 5,625,128 kB`, `Private = 0 kB`; host RAM `28 / 107 GiB` used, `79 GiB` available). Each MI50 holds **10,240 / 10,240 experts (100% resident)** in VRAM (`30.6 / 34.34 GB` used per card, `pcie_frac: 0.00`). Greedy (`temperature: 0`, `reasoning_effort: "off"`), server-reported `timings` and `usage`. Raw payloads and kernel proofs: [docs/gfx906-results/20261207-qwen4-dual-mi50-opt](docs/gfx906-results/20261207-qwen4-dual-mi50-opt/README.md).
 
 | Rate | Value | How it was measured |
 | --- | ---: | --- |
-| **Decode — solo single MI50 (256 tokens, MTP `spec=4`)** | **100.20 tok/s** (`:8081`, GPU 0) · **99.50 tok/s** (`:8082`, GPU 1) | `predicted_per_second` on identical 51-token prompt (`cached_tokens: 0`), `2,553.7` / `2,572.1 ms`; MTP `161/192` (83.9%); `:8081` and `:8082` outputs byte-identical |
-| **Decode — simultaneous dual MI50 (256 tok each)** | **160.00 tok/s sum** (`80.50` + `79.50`) · **140.09 tok/s aggregate wall** (`3.65 s`) | Two unique prompts sent simultaneously to `:8081` and `:8082` (`cached_tokens: 0`) |
-| **Prefill — real (cold, simultaneous dual MI50, `cached_tokens: 0`)** | **1,074.9 tok/s** (`:8081`, 7,204 new tok) · **1,074.7 tok/s** (`:8082`, 7,985 new tok) · **2,149.6 tok/s sum** (**1,943.6 tok/s wall** over `7.82 s`) | `(prompt_tokens − cached_tokens) / prompt_ms` on two unique ~7.2K–8.0K prompts sent simultaneously; effective equals real (`cached_tokens: 0`) |
-| Prefill — real (warm follow-up turn, `:8081`, new tokens only) | **118.4 tok/s** (`23` new tokens in `194.2 ms`) | `(7,258 − 7,235) / 0.1942 s`; dominated by fixed turn overhead |
-| **Prefill — effective (warm follow-up turn, `:8081`, whole prompt / prompt phase)** | **37,373.8 tok/s** (`7,258` prompt tokens, `7,235` reused = 99.7%, in `194.2 ms`) | `prompt_tokens / prompt_ms`, reused K/V tokens counted. Acceptance speed only — **not** compute throughput |
+| **Decode — solo single MI50 (256 tok, DFlash2 `spec=8`, `conf=0.55`)** | **137.60 tok/s** (`:8081`) · **138.50 tok/s** (`:8082`) on C++17 SPSC; **111.20 / 111.40 tok/s** on prose | `predicted_per_second` (`cached_tokens: 0`), `:8081` and `:8082` outputs byte-identical (`sha=00bb5ef0d09c`, `6aa554bd3412`) |
+| **Decode — simultaneous dual MI50 (256 tok each)** | **256.40 tok/s sum** (`113.70` + `142.70`) · **200.13 tok/s wall** (`2.56 s`) on Python + Rust; **225.10 tok/s sum** (**188.43 tok/s wall**) on matched SPSC | Two unique prompts sent simultaneously to `:8081` (CPUs `0-2,6-8`) and `:8082` (CPUs `3-5,9-11`), `cached_tokens: 0` |
+| **Prefill — real (cold 1-chunk ~8K, `cached_tokens: 0`)** | **1,528.3 tok/s** solo (`:8081`, 7,919 new tok, `5,181.5 ms`) · **3,042.8 tok/s sum** (**2,957.2 tok/s wall**, `1,527.0` + `1,515.8`) simultaneous dual MI50 | `(prompt_tokens − cached_tokens) / prompt_ms`; exact needle recall verified; effective equals real (`cached_tokens: 0`) |
+| **Prefill — real (cold multi-chunk 11K–22.5K, `cached_tokens: 0`)** | **1,491.7 tok/s** (11,242 new tok) · **1,492.5 tok/s** (22,545 new tok) solo `:8081`; **2,947.8 tok/s sum** (**2,879.4 tok/s wall**) simultaneous 10.9K dual MI50 | `(prompt_tokens − cached_tokens) / prompt_ms`; exact needle recall verified on every run |
+| Prefill — real (warm Turn 2 after Conversation Cache RAM restore, `:8081`, new tokens only) | **112.0 tok/s** (`28` new tokens in `250.0 ms`) | `(10,967 − 10,939) / 0.2500 s` after intervening conversation evicted GPU KV and RAM cache restored `10,939` tokens in `28.9 ms` |
+| **Prefill — effective (warm Turn 2 after Conversation Cache RAM restore, `:8081`, whole prompt / prompt phase)** | **43,868.0 tok/s** (`10,967` prompt tokens, `10,939` reused = 99.7%, in `250.0 ms`) | `prompt_tokens / prompt_ms`, reused K/V tokens counted. Acceptance speed only — **not** compute throughput |
 
 Conditions and limits for this entry: single-round live HTTP measurements per workload (`temperature: 0`,
 `reasoning_effort: "off"`), client on server host reading server `timings` and `usage`. Not measured: multi-round
-variance, sampled decoding, thinking-mode (`high`/`xhigh`) long chains, full-262K KV fill, `--batch > 1`, vision,
-long soak, or MI60 hardware. Earlier v0.1.42 ROCm 10 Qwen3.8-Flash-Next IQ3_S observations (single-request live and
-four-concurrent `--batch-groups 2`) remain archived verbatim in [`docs/GFX906.md`](docs/GFX906.md).
+variance, sampled decoding, thinking-mode (`high`/`xhigh`) long chains, full-262K KV fill past the 128K VRAM resident
+window, `--batch > 1`, vision, long soak, or MI60 hardware. The previous 2026-12-06 v0.1.75.2 MTP observation and
+earlier v0.1.42 ROCm 10 Qwen3.8-Flash-Next IQ3_S observations remain archived verbatim in [`docs/GFX906.md`](docs/GFX906.md).
 
 ## What this fork supports
 
