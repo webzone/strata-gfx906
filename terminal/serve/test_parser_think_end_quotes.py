@@ -51,6 +51,22 @@ class ThinkEndQuotes(unittest.TestCase):
         self.check("plan" + END + "answer", "plan", "answer")
         self.check("Simple.\n" + END + "\n\n2", "Simple.\n", "2")
 
+    def test_code_fence_closed_right_before_tag_and_opened_right_after(self):
+        draft = "```python\ndef f():\n    return 1\n```"
+        ans = "```python\ndef f():\n    return 1\n```"
+        self.check(draft + END + ans, draft, ans)
+        self.check("It is `x`" + END + "```python\nprint(1)\n```", "It is `x`", "```python\nprint(1)\n```")
+        self.check("It is `x`" + END + "`answer`", "It is `x`", "`answer`")
+        self.check('She said "done."' + END + '"Sure!"', 'She said "done."', '"Sure!"')
+
+    def test_inline_backtick_and_cjk_quoted_tag_stay_quoted(self):
+        self.check("call `" + END + "` then reply\n" + END + "\n\nanswer",
+                   "call `" + END + "` then reply\n", "answer")
+        self.check("写出`" + END + "`后再回答\n" + END + "\n\n答案",
+                   "写出`" + END + "`后再回答\n", "答案")
+        self.check('输出"' + END + '"后再回答\n' + END + "\n\n答案",
+                   '输出"' + END + '"后再回答\n', "答案")
+
 
 if __name__ == "__main__":
     unittest.main()

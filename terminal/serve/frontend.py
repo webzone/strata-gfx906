@@ -2196,11 +2196,17 @@ class OutputParser:
         # is in: a quote right after a non-space character (a full stop, a letter) closes one.  A quote after a space, a bracket, an `=` or at the
         # start of a line opens one, as in `returns "</think>`.
         # (Two lanes fixed #5605; the merge keeps both rules: the pair rule of the app lane, then the closing-quote rule of FIX-ENG.)
+        # Closing a code fence (```</think>```python), an already-closed inline backtick span (`x`</think>`y`), or a
+        # closing quote followed by a quoted answer ("ok."</think>"Sure") is never quoting the tag.
+        if before == "`" and (head.endswith("```") or (self.ticks + head.count("`")) % 2 == 0):
+            return False
+        prev = head[-2:-1]
+        if before in ('"', "'") and prev and not prev.isspace() and prev not in "([{<=:,;" and head.count(before) % 2 == 0:
+            return False
         if not after:
             return None
         if after[0] == before:                       # "</think>" / `</think>`: the tag inside a pair of quotes
             return True
-        prev = head[-2:-1]
         if prev and not prev.isspace() and prev not in "([{<=:,;":
             return False
         return after[0] not in "\r\n"
