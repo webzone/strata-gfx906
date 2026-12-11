@@ -4,15 +4,17 @@
 2026-12-06; engine version `0.1.75.2`, upstream's `MIN_ENGINE` `(0, 1, 46)`, Terminal and app 0.2.28,
 Control `0.1.75.2`). The merge and installation records are in [docs/GFX906.md](docs/GFX906.md).
 
-**Running on T5810:** from 2026-12-07 the T5810 serves **Qwen4-35B-A3B (`UD-Q4_K_XL`)** as two independent
-single-MI50 HTTP services — GPU 0 on `0.0.0.0:8081` (`run-qwen4-g0-8081.json`, pinned to physical cores `0-2,6-8`)
-and GPU 1 on `0.0.0.0:8082` (`run-qwen4-g1-8082.json`, pinned to physical cores `3-5,9-11`) — running the fork's
-optimized `q4_lite` build `build-q4lite-rocm10/strata` `0.1.75.2` (ROCm 7.10, SHA-256 `b16fa86f…`, all
-10,240/10,240 experts 100% resident in each card's 32 GiB HBM2 at 262,144 int8 context / `--kv-resident 131072` with
-`--prefill 8192`, `16:2` Qwen4 DFlash2 `spec=8` / `conf=0.55`, MI50 `f16c` rocBLAS solution table, and `128x128`
-tile-8 K-quant `i8b_kernel`), sharing **one physical 10.73 GiB (11.52 GB) RAM copy** of the Qwen4 `IQ4_NL` PLE/n-gram
-table at `/dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf` (`Pss = 5,625,128 kB` per process, `Private = 0 kB`) plus **64 GiB
-total Conversation Cache RAM** (`32 GiB` / `32` slots per card; host RAM `28 / 107 GiB` used, `79 GiB` available).
+**Running on T5810:** from 2026-12-11 the T5810 serves **Qwen4-35B-A3B-Abliterated-ShortThink-CodeAgent (`GSQ-RCO-IQ3_XXS`)** as two independent
+single-MI50 HTTP services — GPU 0 on `0.0.0.0:8081` (`run-qwen4-gsq-g0-8081.json`, pinned to physical cores `0-2,6-8`)
+and GPU 1 on `0.0.0.0:8082` (`run-qwen4-gsq-g1-8082.json`, pinned to physical cores `3-5,9-11`) — running the fork's
+Phase C.1 `q4_lite` build `build-q4lite-rocm10/strata` `0.1.75.2` + `gfx906-kit v0.4.1` (ROCm 7.10, SHA-256
+`f860a260…`, backup `strata.20261208-b18caa9e.bak`, all `10,240/10,240` experts 100% resident in each card's 32 GiB
+HBM2 with `5,523 MiB` free after `T=1..8` HIP graph capture, `--max-context 327680 --kv fp16 --prefill 16384
+--no-prefill-borrow`, `16:2` Qwen4 DFlash2 `spec=8` / `conf=0.55`, and the `C1_qkvz_gdn` switches
+`STRATA_V4_REPACK_GFX906=1`, `STRATA_GR_Q8_GFX906=10`, `STRATA_GEMM_Q8V_GFX906=1`, `STRATA_I8_IQ_DOWN_GFX906=1`,
+`STRATA_QKVZ_MERGE_GFX906=1`, `STRATA_GDN_PREFETCH_GFX906=1`), sharing **one physical 40.96 GB RAM copy** of the
+BF16 PLE/n-gram table at `/dev/shm/qwen4-35b-a3b-ngram-bf16.gguf` (`Pss = 20,000,450 kB` per process, `Private = 0 kB`)
+plus `24 GiB` / `32` slots Conversation Cache RAM per card (`52 GiB` host RAM available).
 See [docs/GFX906.md](docs/GFX906.md).
 
 **Key features in this release:**
@@ -75,8 +77,9 @@ All four `C1_*` arms produce **bit-identical** outputs (`sha=2b28bc69eb09` SPSC,
 | **Prefill — effective (warm ~24K Turn 2, acceptance speed only)** | **174,089.3 tok/s** (vs `149,598.1 tok/s`, **+16.4%**) | `prompt_tokens / prompt_ms` (`24,564` total = `24,533` cached + `31` new in `141.1 ms`); **real** rate on those `31` new tokens is **219.70 tok/s** (vs `188.79`, **+16.4%**); warm decode **174.22 tok/s** (vs `147.82`, **+17.9%**); acceptance speed only, not compute throughput |
 
 Conditions and limits for this entry: single-round 7-arm live HTTP A/B on GPU 1 only (`temperature: 0`,
-`reasoning_effort: "none"`), evaluated from an isolated build tree (live `:8081`/`:8082` services remain on their
-production binary until owner-approved deployment). Experimental `STRATA_V4_REPACK_GFX906=2` arms (`C2a_v4_moe_c1`
+`reasoning_effort: "none"`), followed by owner-approved rolling deployment to live `:8081` (GPU 0) and `:8082`
+(GPU 1) verified byte-identical (`sha=2b28bc69eb09`, `:8081` `142.61` SPSC / `1,508.1` cold 10.4K real, `:8082`
+`143.08` SPSC / `1,494.9` cold 10.4K real). Experimental `STRATA_V4_REPACK_GFX906=2` arms (`C2a_v4_moe_c1`
 and `C2b_all_c1`) lifted prose decode to `112.06–113.07 tok/s` and 12K real prefill to `1,468.5–1,471.8 tok/s` but
 still trailed `C1_qkvz_gdn` on SPSC decode (`135.16–135.64 tok/s`) on this 2-byte-unaligned IQ model and remain
 opt-in. Not measured in this pass: dual-GPU simultaneous traffic, multi-round variance, sampled decoding, thinking
