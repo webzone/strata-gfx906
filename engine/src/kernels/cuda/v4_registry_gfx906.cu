@@ -1,7 +1,7 @@
 // src/kernels/cuda/v4_registry_gfx906.cu - Layer-2 Strata wave64 v4 weight registry and Q8V/MMVQ dispatchers for gfx906.
 //
 // Delegates all Layer-1 v4 layout, GPU repack, MMVQ, and Q8V GEMM kernels to the vendored standalone
-// gfx906-kit v0.3.0 in engine/include/gfx906_kit/gfx906_v4.cuh.
+// gfx906-kit v0.4.0 in engine/include/gfx906_kit/gfx906_v4.cuh.
 #include "strata/kernels/v4_registry_gfx906.hpp"
 
 #if defined(STRATA_HIP_GFX906)
@@ -22,6 +22,11 @@ namespace {
 std::mutex g_reg_mu;
 std::unordered_map<const void*, V4RegEntry> g_reg;
 std::atomic<std::size_t> g_reg_count{0};
+
+constexpr int kMaxV4Devs = 16;
+constexpr int kMaxV4Layers = 256;
+std::atomic<uint8_t> g_exp_v4_layer[kMaxV4Devs][kMaxV4Layers];
+std::atomic<int> g_exp_v4_count{0};
 
 struct Q8VDevScratch {
     int8_t* xq = nullptr;
@@ -154,6 +159,8 @@ int v4_repack_gfx906_mode() {
 
 bool v4_repack_gfx906_enabled() { return v4_repack_gfx906_mode() > 0; }
 
+bool v4_repack_gfx906_experts_enabled() { return v4_repack_gfx906_mode() >= 2; }
+
 bool v4_repack_gfx906_gemm_q8v_enabled() {
     static const bool on = [] {
         const char* v = std::getenv("STRATA_GEMM_Q8V_GFX906");
@@ -162,8 +169,58 @@ bool v4_repack_gfx906_gemm_q8v_enabled() {
     return on && v4_repack_gfx906_enabled();
 }
 
+bool v4_repack_gfx906_i8_iq_down_enabled() {
+    static const int env_state = [] {
+        const char* v = std::getenv("STRATA_I8_IQ_DOWN_GFX906");
+        if (v == nullptr || v[0] == '\0') return -1;
+        return std::atoi(v) != 0 ? 1 : 0;
+    }();
+    if (env_state >= 0) return env_state != 0;
+    return v4_repack_gfx906_experts_enabled();
+}
+
+bool v4_repack_gfx906_qkvz_merge_enabled() {
+    static const bool on = [] {
+        const char* v = std::getenv("STRATA_QKVZ_MERGE_GFX906");
+        return v != nullptr && std::atoi(v) != 0;
+    }();
+    return on && v4_repack_gfx906_enabled();
+}
+
 bool v4_repack_gfx906_supported(int ggml_type) {
     return gfx906::v4::mmvq_supported(ggml_type);
+}
+
+bool v4_repack_gfx906_expert_type_supported(int ggml_type) {
+    switch (ggml_type) {
+        case gfx906::gguf::kTypeQ8_0:
+        case gfx906::gguf::kTypeQ4_K:
+        case gfx906::gguf::kTypeQ5_K:
+        case gfx906::gguf::kTypeQ6_K:
+        case gfx906::gguf::kTypeIQ2_XXS:
+        case gfx906::gguf::kTypeIQ2_XS:
+        case gfx906::gguf::kTypeIQ3_XXS:
+        case gfx906::gguf::kTypeIQ4_NL:
+        case gfx906::gguf::kTypeIQ3_S:
+        case gfx906::gguf::kTypeIQ2_S:
+        case gfx906::gguf::kTypeIQ4_XS:
+        case gfx906::gguf::kTypeIQ1_M:
+        case gfx906::gguf::kTypeQ2_0:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool v4_repack_gfx906_expert_layer_eligible(int gu_type, int d_type, int64_t n_embd, int64_t n_ff,
+                                            std::size_t up_off, std::size_t down_off, std::size_t tail_off,
+                                            int had_block) {
+    if (tail_off != 0 || had_block != 0) return false;
+    if (!v4_repack_gfx906_expert_type_supported(gu_type) || !v4_repack_gfx906_expert_type_supported(d_type)) return false;
+    const gfx906::v4::V4Layout gu_L = gfx906::v4::make_layout(gu_type, n_embd, n_ff, 1);
+    const gfx906::v4::V4Layout d_L = gfx906::v4::make_layout(d_type, n_ff, n_embd, 1);
+    if (!gu_L.is_inplace_compatible() || !d_L.is_inplace_compatible()) return false;
+    return up_off == gu_L.mat_bytes && down_off == 2u * gu_L.mat_bytes;
 }
 
 bool v4_repack_gfx906_inplace_eligible(int ggml_type, int64_t n_in, int64_t n_out) {
@@ -188,6 +245,42 @@ bool v4_repack_gfx906_pack_gpu(int ggml_type, const void* d_src_gguf, void* d_ds
                                void* stream) {
     const gfx906::v4::V4Layout L = gfx906::v4::make_layout(ggml_type, n_in, n_out, 1);
     return L.valid() && gfx906::v4::launch_pack_gpu(L, d_src_gguf, d_dst_v4, static_cast<hipStream_t>(stream));
+}
+
+bool v4_repack_gfx906_repack_expert_slot_gpu(int gu_type, int d_type, int64_t n_embd, int64_t n_ff,
+                                             std::size_t up_off, std::size_t down_off, void* d_slot,
+                                             void* d_tmp, std::size_t tmp_bytes, void* stream) {
+    if (d_slot == nullptr || d_tmp == nullptr) return false;
+    const gfx906::v4::V4Layout gu_L = gfx906::v4::make_layout(gu_type, n_embd, n_ff, 1);
+    const gfx906::v4::V4Layout d_L = gfx906::v4::make_layout(d_type, n_ff, n_embd, 1);
+    if (!gu_L.is_inplace_compatible() || !d_L.is_inplace_compatible()) return false;
+    if (up_off != gu_L.mat_bytes || down_off != 2u * gu_L.mat_bytes) return false;
+    const std::size_t total = down_off + d_L.mat_bytes;
+    if (tmp_bytes < total) return false;
+    hipStream_t hs = static_cast<hipStream_t>(stream);
+    uint8_t* slot = static_cast<uint8_t*>(d_slot);
+    uint8_t* tmp = static_cast<uint8_t*>(d_tmp);
+    if (!gfx906::v4::launch_pack_gpu(gu_L, slot, tmp, hs)) return false;
+    if (!gfx906::v4::launch_pack_gpu(gu_L, slot + up_off, tmp + up_off, hs)) return false;
+    if (!gfx906::v4::launch_pack_gpu(d_L, slot + down_off, tmp + down_off, hs)) return false;
+    return hipMemcpyAsync(slot, tmp, total, hipMemcpyDeviceToDevice, hs) == hipSuccess;
+}
+
+void v4_repack_gfx906_set_expert_layer(int dev, int64_t layer, bool on) {
+    if (dev < 0 || dev >= kMaxV4Devs || layer < 0 || layer >= kMaxV4Layers) return;
+    const uint8_t prev = g_exp_v4_layer[dev][layer].exchange(on ? 1u : 0u, std::memory_order_acq_rel);
+    if (on && !prev) g_exp_v4_count.fetch_add(1, std::memory_order_acq_rel);
+    else if (!on && prev) g_exp_v4_count.fetch_sub(1, std::memory_order_acq_rel);
+}
+
+bool v4_repack_gfx906_expert_layer(int dev, int64_t layer) {
+    if (g_exp_v4_count.load(std::memory_order_acquire) == 0) return false;
+    if (dev < 0 || dev >= kMaxV4Devs || layer < 0 || layer >= kMaxV4Layers) return false;
+    return g_exp_v4_layer[dev][layer].load(std::memory_order_acquire) != 0;
+}
+
+bool v4_repack_gfx906_any_expert_layer() {
+    return g_exp_v4_count.load(std::memory_order_acquire) > 0;
 }
 
 void v4_repack_gfx906_register(const void* key_ptr, const void* v4_ptr, int ggml_type, int64_t n_in, int64_t n_out,
@@ -225,6 +318,24 @@ bool v4_repack_gfx906_mmvq(int ggml_type, const void* weights_key, const void* x
     if (!L.valid()) return false;
     return gfx906::v4::launch_mmvq(ggml_type, e.v4_ptr, L, static_cast<const gfx906::gguf::Q81Block*>(x_q8_1),
                                    y, ncols, static_cast<hipStream_t>(stream));
+}
+
+bool v4_repack_gfx906_mmvq_pair(int ggml_type, const void* w1_key, const void* w2_key, const void* x_q8_1,
+                                float* y1, float* y2, int n_in, int n_out1, int n_out2, int ncols, void* stream) {
+    if (w1_key == nullptr || w2_key == nullptr || x_q8_1 == nullptr || y1 == nullptr || y2 == nullptr) return false;
+    V4RegEntry e1, e2;
+    if (!v4_repack_gfx906_lookup(w1_key, e1) || !v4_repack_gfx906_lookup(w2_key, e2)) return false;
+    if (e1.ggml_type != ggml_type || e2.ggml_type != ggml_type ||
+        e1.n_in != n_in || e2.n_in != n_in ||
+        e1.n_out != n_out1 || e2.n_out != n_out2) {
+        return false;
+    }
+    const gfx906::v4::V4Layout L1 = gfx906::v4::make_layout(ggml_type, n_in, n_out1, 1);
+    const gfx906::v4::V4Layout L2 = gfx906::v4::make_layout(ggml_type, n_in, n_out2, 1);
+    if (!L1.valid() || !L2.valid()) return false;
+    return gfx906::v4::launch_mmvq_pair(ggml_type, e1.v4_ptr, L1, y1, e2.v4_ptr, L2, y2,
+                                        static_cast<const gfx906::gguf::Q81Block*>(x_q8_1),
+                                        ncols, static_cast<hipStream_t>(stream));
 }
 
 bool v4_repack_gfx906_dequant_q8_0_f16(const void* weights_key, int64_t row0, int64_t rows, int64_t cols,

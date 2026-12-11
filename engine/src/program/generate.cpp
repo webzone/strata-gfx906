@@ -42,6 +42,7 @@
 #include "strata/core/adapt_coverage_rules.hpp"
 #include "strata/core/low_vram_rules.hpp"
 #include "strata/kernels/gfx_arch.hpp"
+#include "strata/kernels/v4_registry_gfx906.hpp"
 #include "strata/core/batch_telemetry.hpp"
 #include "strata/core/dma_batch.hpp"
 #include "strata/program/adaptive_range.hpp"
@@ -82,6 +83,7 @@
 #include "strata/prefill/moe_fp4_tc.hpp"
 #include "strata/quant/nvfp4_recipe.hpp"
 #include "strata/kernels/gfx_arch.hpp"
+#include "strata/kernels/v4_registry_gfx906.hpp"
 #include "strata/kernels/cpu/expert.hpp"
 #include "strata/kernels/cpu/pool.hpp"
 #include "strata/kernels/cpu/card_node.hpp"
@@ -9975,6 +9977,30 @@ int main(int argc, char** argv) {
         }
     }
 #endif
+#if defined(STRATA_HIP_GFX906)
+    // STRATA_V4_REPACK_GFX906=2: an in-place v4-repacked ExpertCache is sealed so prefill must not borrow/evict its slots.
+    // When all experts fit and owned prefill buffers fit in the remaining VRAM beside the cache, drop pf_borrow automatically.
+    if (pf_borrow && o.prefill_chunk > 0 && strata::kernels::v4_repack_gfx906_experts_enabled() &&
+        !multi_gpu && stages.empty() && o.peer_device < 1 &&
+        std::none_of(o.expert_cache_remote.begin(), o.expert_cache_remote.end(), [](int n) { return n > 0; })) {
+        uint64_t cache_b = 0;
+        if (!sized_slots.empty())
+            for (const int64_t sb : sized_slots) cache_b += (uint64_t) strata::core::ExpertCache::slot_stride(sb, slot_guard);
+        else
+            cache_b = (uint64_t) std::max(o.expert_cache, 0) * (uint64_t) nibble_max_slot_bytes();
+        const int64_t own_mib = ((int64_t) strata::prefill::Prefill::bytes_needed_owned(g, ss, o.prefill_chunk, srcp != nullptr) >> 20) + 64;
+        const size_t fb = strata::core::device_free_bytes();
+        const int64_t room_mib = fb > cache_b ? (int64_t) ((fb - cache_b) >> 20) - o.vram_reserve_mib - (int64_t) (pipe_first >> 20) : 0;
+        if (own_mib + 128 <= room_mib) {
+            o.no_prefill_borrow = true;
+            pf_borrow = false;
+            o.prefill_auto = false;
+            std::fprintf(stderr, "strata generate: STRATA_V4_REPACK_GFX906=2: prompt path uses owned buffers (%lld MiB for %lld-token chunks, "
+                                 "%lld MiB free beside cache) so the expert cache can be repacked in-place and sealed\n",
+                         (long long) own_mib, (long long) o.prefill_chunk, (long long) room_mib);
+        }
+    }
+#endif
 #if !defined(STRATA_USE_HIP) && !defined(STRATA_GPU_METAL) && !defined(_WIN32)
     // 0.2.10.1 (round0212 item 7): the FP16 weight cache is on when the engine runs batch slots on Linux CUDA.  Bit-exact against the uncached
     // form (gemm_w16_parity, greedy identity 12/12, first-token KL 0); +3.8% (c=1) .. +6.6% (c=8) total tokens/s on l620.  It takes only VRAM beyond
@@ -10475,6 +10501,129 @@ int main(int argc, char** argv) {
                              "the expert caches are sealed (nothing writes a slot from here on)\n",
                      (long long) g.n_expert, (long long) g.n_layers);
     }
+#if defined(STRATA_HIP_GFX906)
+    if (strata::kernels::v4_repack_gfx906_experts_enabled() && !nib::any_on()) {
+        const auto& lay = strata::kernels::cpu::expert_layout();
+        const bool any_remote = std::any_of(o.expert_cache_remote.begin(), o.expert_cache_remote.end(),
+                                            [](int n) { return n > 0; });
+        const char* skip_why = nullptr;
+        if (!lay.native) skip_why = "non-native expert layout";
+        else if (pf_borrow) skip_why = "prefill cache borrowing is active (pass --no-prefill-borrow or free VRAM)";
+        else if (o.vram_elastic) skip_why = "--vram-elastic is active";
+        else if (o.kv_grow) skip_why = "--kv-grow is active";
+        else if (o.peer_device >= 1 || any_remote) skip_why = "peer/remote expert caches are active";
+        else if (std::getenv("STRATA_PREFILL_GROUP_GATHER") != nullptr && std::atoi(std::getenv("STRATA_PREFILL_GROUP_GATHER")) == 0)
+            skip_why = "STRATA_PREFILL_GROUP_GATHER=0";
+        else if (std::getenv("STRATA_EXPERT_I8") != nullptr && std::atoi(std::getenv("STRATA_EXPERT_I8")) == 0)
+            skip_why = "STRATA_EXPERT_I8=0";
+
+        if (skip_why != nullptr) {
+            std::fprintf(stderr, "strata v4_gfx906: skipping ExpertCache v4 repacking (%s); keeping raw GGUF slots\n", skip_why);
+        } else {
+            bool all_res = true;
+            int64_t miss_layer = -1, miss_count = 0;
+            for (int64_t l = 0; l < g.n_layers; ++l) {
+                strata::core::ExpertCache* owner = &xcache;
+                if (multi_gpu && !split_at.empty() && l >= split_at[0]) {
+                    owner = nullptr;
+                    for (auto& stp : stages)
+                        if (l >= stp->lb && l < stp->le) owner = &stp->cache;
+                }
+                int64_t missing = 0;
+                for (int64_t e = 0; e < g.n_expert; ++e) {
+                    if (owner == nullptr || owner->slot_of(l, e) == strata::core::kNotResident) ++missing;
+                }
+                if (missing > 0) {
+                    all_res = false;
+                    miss_layer = l;
+                    miss_count = missing;
+                    break;
+                }
+            }
+            if (!all_res) {
+                std::fprintf(stderr, "strata v4_gfx906: skipping ExpertCache v4 repacking (layer %lld has %lld/%lld non-resident experts); "
+                                     "keeping raw GGUF slots\n",
+                             (long long) miss_layer, (long long) miss_count, (long long) g.n_expert);
+            } else {
+                const auto t_v4_0 = std::chrono::steady_clock::now();
+                int64_t n_repacked_layers = 0, n_repacked_slots = 0, n_skipped_layers = 0;
+                bool repack_ok = true;
+                // Group layers by owning device so each device allocates one temporary max_blob scratch buffer.
+                std::vector<int> devs;
+                devs.push_back(0);
+                for (auto& stp : stages) {
+                    if (std::find(devs.begin(), devs.end(), stp->dev) == devs.end()) devs.push_back(stp->dev);
+                }
+                for (int dev : devs) {
+                    const strata::core::OnDevice on(dev);
+                    void* d_tmp = nullptr;
+                    const size_t tmp_bytes = (size_t) lay.max_blob;
+                    if (tmp_bytes == 0 || cudaMalloc(&d_tmp, tmp_bytes) != cudaSuccess) {
+                        (void) cudaGetLastError();
+                        std::fprintf(stderr, "strata v4_gfx906: failed to allocate %zu B repack scratch on device %d\n", tmp_bytes, dev);
+                        repack_ok = false;
+                        break;
+                    }
+                    for (int64_t l = 0; l < g.n_layers; ++l) {
+                        strata::core::ExpertCache* owner = &xcache;
+                        int owner_dev = 0;
+                        if (multi_gpu && !split_at.empty() && l >= split_at[0]) {
+                            owner = nullptr;
+                            for (auto& stp : stages)
+                                if (l >= stp->lb && l < stp->le) { owner = &stp->cache; owner_dev = stp->dev; }
+                        }
+                        if (owner == nullptr || owner_dev != dev) continue;
+                        const auto& f = lay.fmt[(size_t) l];
+                        const strata::kernels::NativeExpertLayout L =
+                            strata::kernels::native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff);
+                        const bool same = L.up_off == f.up_off && L.down_off == f.down_off && L.bytes == f.bytes;
+                        const bool elig = same &&
+                                          strata::kernels::v4_repack_gfx906_expert_layer_eligible(
+                                              f.gu_type, f.d_type, f.n_embd, f.n_ff, f.up_off, f.down_off,
+                                              f.tail_off, f.had_d ? f.had_block : 0) &&
+                                          strata::kernels::native_expert_i8_supported(L);
+                        if (!elig) {
+                            ++n_skipped_layers;
+                            continue;
+                        }
+                        for (int64_t e = 0; e < g.n_expert; ++e) {
+                            const int32_t slot = owner->slot_of(l, e);
+                            uint8_t* d_slot = owner->device_slot(slot);
+                            if (!strata::kernels::v4_repack_gfx906_repack_expert_slot_gpu(
+                                    f.gu_type, f.d_type, f.n_embd, f.n_ff, f.up_off, f.down_off,
+                                    d_slot, d_tmp, tmp_bytes, nullptr)) {
+                                std::fprintf(stderr, "strata v4_gfx906: FATAL: failed repacking layer %lld expert %lld on device %d\n",
+                                             (long long) l, (long long) e, dev);
+                                cudaFree(d_tmp);
+                                return 1;
+                            }
+                            ++n_repacked_slots;
+                        }
+                        strata::kernels::v4_repack_gfx906_set_expert_layer(dev, l, true);
+                        ++n_repacked_layers;
+                    }
+                    if (cudaDeviceSynchronize() != cudaSuccess) {
+                        std::fprintf(stderr, "strata v4_gfx906: FATAL: device sync failed after expert repacking on device %d\n", dev);
+                        cudaFree(d_tmp);
+                        return 1;
+                    }
+                    cudaFree(d_tmp);
+                }
+                if (repack_ok && n_repacked_layers > 0) {
+                    o.adapt_swaps = 0;
+                    o.peer_adapt_swaps = 0;
+                    xcache.seal();
+                    for (auto& stp : stages) stp->cache.seal();
+                    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_v4_0).count();
+                    std::fprintf(stderr, "strata v4_gfx906: in-place repacked %lld/%lld MoE layers (%lld expert slots, %lld skipped) "
+                                         "to wave64 v4 (+0 B VRAM) in %.1f ms; expert caches sealed\n",
+                                 (long long) n_repacked_layers, (long long) g.n_layers,
+                                 (long long) n_repacked_slots, (long long) n_skipped_layers, ms);
+                }
+            }
+        }
+    }
+#endif
 
     // ---- LAYER 2: exact startability probe on the live free figures.  Every session, cache and batch slot is
     // carved by now, so `cudaMemGetInfo` reads what serve's own_fits (5855-5869) will read.  Run serve's own

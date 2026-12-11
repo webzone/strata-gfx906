@@ -53,6 +53,7 @@ struct NativeExpertLayout {
     int had_block = 0;
     bool gu_nib = false;                // STRATA_EXPERT_NIBBLE: gate/up as 4-bit codes (strata/core/expert_nibble.hpp's
                                         // slot); set only by native_expert_layout_nib
+    bool v4 = false;                    // STRATA_V4_REPACK_GFX906=2: gate/up/down repacked in-place to wave64 v4 layout
     const float* d_signs = nullptr;
 };
 NativeExpertLayout native_expert_layout(int gu_type, int d_type, int64_t n_embd, int64_t n_ff);

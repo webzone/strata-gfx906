@@ -18,6 +18,9 @@
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
+#if defined(STRATA_HIP_GFX906)
+#include "gfx906_kit/core/mem_loads.h"
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -580,6 +583,93 @@ __global__ void __launch_bounds__(GS_COLS * RG) gdn_state_replay_kernel(float* _
         for (int r = 0; r < RPG; ++r) base[r * row_stride] = s[r];
     }
 }
+#if defined(STRATA_HIP_GFX906)
+// P1-2 (STRATA_GDN_PREFETCH_GFX906=1): Wave64 64-column coalesced GDN recurrence for MI50/MI60 (gfx906).
+// Each of the 4 physical wave64s (`blockDim = (64, 4)`) owns one row group (`rg = 0..3`, 32 state rows) across
+// 64 contiguous state columns (256 B coalesced global_load/store_dword per wave64, 0 mid-wave jumps), launching
+// `grid = (h_v, 2)` = 64 blocks on q4_lite (saturating all 60 CUs). Double-buffered `sk[2][S]`/`sq[2][S]` overlap
+// next-token k/q prefetch with the current token's FMA chain, and explicit address_space(1) state pointers bypass
+// flat_load lgkmcnt contention. Arithmetic order is identical to gdn_step_norm_multi_kernel / gdn_step_split_kernel.
+constexpr int GS906_COLS = 64;
+template <bool OUT>
+__global__ void __launch_bounds__(GS906_COLS * RG)
+gdn_step_split_gfx906_kernel(float* __restrict__ state, const float* __restrict__ hbuf, int C,
+                             const float* __restrict__ gate, const float* __restrict__ beta,
+                             float* __restrict__ y, int h_k, int h_v, int T,
+                             const int32_t* __restrict__ n_keep, int t_out_begin) {
+    __shared__ float sk[2][S];
+    __shared__ float sq[2][S];
+    __shared__ float red_kv[RG][GS906_COLS];
+    __shared__ float red_o[RG][GS906_COLS];
+    const int head = blockIdx.x;
+    const int c0 = blockIdx.y * GS906_COLS;
+    const int lc = threadIdx.x;
+    const int col = c0 + lc;
+    const int rg = threadIdx.y;
+    const int tid = rg * GS906_COLS + lc;
+    const int qh = STRATA_GDN_QH(head, h_k, h_v);
+    const int qk = S * h_k;
+    const int value_dim = S * h_v;
+    const int n = n_keep ? *n_keep : T;
+
+    if (n > 0) {
+        if (tid < S) sk[0][tid] = hbuf[qk + qh * S + tid];
+        if constexpr (OUT) {
+            if (tid >= S && 0 >= t_out_begin) sq[0][tid - S] = hbuf[qh * S + (tid - S)];
+        }
+    }
+
+    float s[RPG];
+    gfx906::GlobalMutPtr<float> base =
+        (gfx906::GlobalMutPtr<float>)(state + ((size_t) (rg * RPG) * h_v + head) * S + col);
+    const size_t row_stride = (size_t) h_v * S;
+#pragma unroll
+    for (int r = 0; r < RPG; ++r) s[r] = base[r * row_stride];
+
+    for (int t = 0; t < n; ++t) {
+        const int cur = t & 1;
+        const int nxt = cur ^ 1;
+        const float* ht = hbuf + (size_t) t * C;
+        __syncthreads();
+        if (t + 1 < n) {
+            const float* ht_next = ht + C;
+            if (tid < S) sk[nxt][tid] = ht_next[qk + qh * S + tid];
+            if constexpr (OUT) {
+                if (tid >= S && t + 1 >= t_out_begin) sq[nxt][tid - S] = ht_next[qh * S + (tid - S)];
+            }
+        }
+        const float g = __expf(gate[(size_t) t * h_v + head]);
+        float kv = 0.0f;
+#pragma unroll
+        for (int r = 0; r < RPG; ++r) kv = fmaf(s[r], sk[cur][rg * RPG + r], kv);
+        red_kv[rg][lc] = kv;
+        __syncthreads();
+        const float kv_col = red_kv[0][lc] + red_kv[1][lc] + red_kv[2][lc] + red_kv[3][lc];
+        const float delta = (ht[2 * qk + head * S + col] - g * kv_col) * beta[(size_t) t * h_v + head];
+        if (!OUT || t < t_out_begin) {
+#pragma unroll
+            for (int r = 0; r < RPG; ++r) s[r] = fmaf(g, s[r], sk[cur][rg * RPG + r] * delta);
+            continue;
+        }
+        float o = 0.0f;
+#pragma unroll
+        for (int r = 0; r < RPG; ++r) {
+            s[r] = fmaf(g, s[r], sk[cur][rg * RPG + r] * delta);
+            o = fmaf(s[r], sq[cur][rg * RPG + r], o);
+        }
+        red_o[rg][lc] = o;
+        __syncthreads();
+        if (rg == 0) {
+            y[(size_t) t * value_dim + head * S + col] =
+                (red_o[0][lc] + red_o[1][lc] + red_o[2][lc] + red_o[3][lc]) * rsqrtf((float) S);
+        }
+    }
+    if (n_keep != nullptr && n > 0) {
+#pragma unroll
+        for (int r = 0; r < RPG; ++r) base[r * row_stride] = s[r];
+    }
+}
+#endif
 // y = oc * rsqrt(mean(oc^2) + eps) * gamma * sigmoid(z) per head and token: gdn_step_norm_multi_kernel's tail with its
 // code shape (S x RG threads; rg 0 holds oc, the other row groups contribute 0 to wsum), reading oc from y
 template<bool Q>
@@ -1357,6 +1447,27 @@ void gdn_step_norm_multi(float* state, const float* h, int conv_channels, const 
         std::fprintf(stderr, "gdn_step_norm_multi: invalid arguments\n");
         std::exit(1);
     }
+#if defined(STRATA_HIP_GFX906)
+    static const bool gdn_pf906 = [] {
+        const char* v = std::getenv("STRATA_GDN_PREFETCH_GFX906");
+        return v != nullptr && v[0] == '1';
+    }();
+    if (gdn_pf906) {
+        const dim3 grid((unsigned) h_v, (unsigned) (S / GS906_COLS)), block(GS906_COLS, RG);
+        if (t_out_begin >= n_tok) {
+            gdn_step_split_gfx906_kernel<false><<<grid, block, 0, (cudaStream_t) stream>>>(
+                state, h, conv_channels, gate, beta, y, h_k, h_v, n_tok, n_keep, t_out_begin);
+        } else {
+            gdn_step_split_gfx906_kernel<true><<<grid, block, 0, (cudaStream_t) stream>>>(
+                state, h, conv_channels, gate, beta, y, h_k, h_v, n_tok, n_keep, t_out_begin);
+            const dim3 ng((unsigned) h_v, (unsigned) (n_tok - t_out_begin));
+            if (xq) gdn_out_norm_kernel<true><<<ng, dim3(S, RG), 0, (cudaStream_t) stream>>>(z, gamma, eps, y, h_v, n_tok, n_keep, t_out_begin, xq);
+            else gdn_out_norm_kernel<false><<<ng, dim3(S, RG), 0, (cudaStream_t) stream>>>(z, gamma, eps, y, h_v, n_tok, n_keep, t_out_begin, nullptr);
+        }
+        check("gdn_step_norm_multi (gfx906_prefetch)");
+        return;
+    }
+#endif
     // S26: the split runs where it is faster (gfx1151 harness, h_v 48: the commit 8-19% per call; a window of 2+ rows
     // 3-13%; one row: no gain, the old kernel stays) - bitwise equal in every case
     if (split && (t_out_begin >= n_tok || n_tok - t_out_begin >= 2)) {

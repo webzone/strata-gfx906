@@ -3707,6 +3707,15 @@ void q8_0_pair_launch(const Q80Block* w1, const Q80Block* w2, const Q81Block* x,
 bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void* x_q8_1, float* y1, float* y2,
                       int n_in, int n_out, int ncols, void* stream) {
     using F = SmallTraits<Q80Block, 8>;
+#if defined(STRATA_HIP_GFX906)
+    if (v4_repack_gfx906_qkvz_merge_enabled() && ncols >= 1 && ncols <= 8 && n_out > 0 && n_in > 0 &&
+        w1 && w2 && x_q8_1 && y1 && y2 && stream) {
+        if (v4_repack_gfx906_mmvq_pair(ggml_type, w1, w2, x_q8_1, y1, y2, n_in, n_out, n_out, ncols, stream)) {
+            launch_check();
+            return true;
+        }
+    }
+#endif
     // only where both calls would run native_mmvq_multi_kernel<F, ncols, WARPS, 1> (exact layout, not packed)
     if (ggml_type != 8 || !g_multi_exact || ncols < 2 || ncols > 8 || n_out <= 0 || n_in <= 0 || n_in % 32 != 0 ||
         n_in / F::DIV < F::BPI || !w1 || !w2 || !x_q8_1 || !y1 || !y2 || !stream)

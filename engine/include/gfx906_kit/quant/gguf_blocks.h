@@ -23,6 +23,7 @@ constexpr int kTypeIQ4_NL  = 20;
 constexpr int kTypeIQ3_S   = 21;
 constexpr int kTypeIQ2_S   = 22;
 constexpr int kTypeIQ4_XS  = 23;
+constexpr int kTypeIQ1_M   = 29;
 constexpr int kTypeQ2_0    = 42;
 
 #if defined(__HIPCC__) || defined(__HIP_PLATFORM_AMD__)
@@ -65,7 +66,8 @@ constexpr int block_elems(int type) noexcept {
         case kTypeIQ2_S:
         case kTypeIQ3_XXS:
         case kTypeIQ3_S:
-        case kTypeIQ4_XS:  return 256;
+        case kTypeIQ4_XS:
+        case kTypeIQ1_M:   return 256;
         default:           return 0;
     }
 }
@@ -85,6 +87,7 @@ constexpr int block_bytes(int type) noexcept {
         case kTypeIQ3_XXS: return 98;
         case kTypeIQ3_S:   return 110;
         case kTypeIQ4_XS:  return 136;
+        case kTypeIQ1_M:   return 56;
         default:           return 0;
     }
 }

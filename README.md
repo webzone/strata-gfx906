@@ -48,36 +48,39 @@ Qwen3.8-Flash-Next IQ3_S live single-request and four-concurrent measurements) a
 headings in [`docs/GFX906.md`](docs/GFX906.md). Each entry names its decode rate and both prefill rates (**real**
 new tokens/s with `cached_tokens: 0` vs **effective** whole prompt/prompt phase).
 
-### Current observation — v0.1.75.2 (`q4_lite`) + `gfx906-kit v0.3.0` on ROCm 7.10: single-MI50 paired A/B with wave64 `v4` repacking, persistent `v4` HC mixer, and direct `Q8V` prefill GEMM (2026-12-10, `Qwen4-35B-A3B-Abliterated-ShortThink-CodeAgent-GSQ-RCO-IQ3_XXS`)
+### Current observation — v0.1.75.2 (`q4_lite`) + `gfx906-kit v0.4.0` on ROCm 7.10: single-MI50 5-arm A/B with IQ `i8_expert` prefill (`C1_i8_iq_down`, 2026-12-11, `Qwen4-35B-A3B-Abliterated-ShortThink-CodeAgent-GSQ-RCO-IQ3_XXS`)
 
-Paired live HTTP A/B measurement on T5810 GPU 1 (`HIP_VISIBLE_DEVICES=1`, `taskset -c 3-5,9-11`, ROCm 7.10
-`/opt/rocm-10.0/core-10.0`, GPU 0 `:8081` untouched), comparing the live baseline binary (`build-q4lite-rocm10/strata`
-`0.1.75.2`, `STRATA_GR_Q8_GFX906=9`) against the opt-in `v4`+`Q8V` build (`STRATA_V4_REPACK_GFX906=1`,
-`STRATA_GR_Q8_GFX906=10`, `STRATA_GEMM_Q8V_GFX906=1`) on the live Dec 8 model
-`Qwen4-35B-A3B-Abliterated-ShortThink-CodeAgent-GSQ-RCO-IQ3_XXS` (`--max-context 327680 --kv fp16 --prefill 16384
---no-prefill-borrow --expert-cache 10240 --ple-io ram`, shared `/dev/shm/qwen4-35b-a3b-ngram-bf16.gguf`, DFlash2
-`spec=8` `conf=0.55`). All `250/250` `Q8_0` dense/HC projections pack in-place (`1,423.8 MiB`, `+0.0 MiB` VRAM),
-`output.weight` (`Q6_K`) uses a `+397.9 MiB` shadow `v4` buffer (net VRAM `28.433 -> 28.679 GB`, `+246 MB`), all
-`10,240/10,240` experts remain 100% resident, and all `T=1..8` zero-doorbell HIP graphs capture cleanly. Greedy
-(`temperature: 0`, `reasoning_effort: "off"`), server-reported `timings` and `usage`. Raw payloads and parity proofs:
-[docs/gfx906-results/20261210-ruby-v4-p0](docs/gfx906-results/20261210-ruby-v4-p0/README.md).
+Paired 5-arm live HTTP A/B measurement on T5810 GPU 1 (`HIP_VISIBLE_DEVICES=1`, `taskset -c 3-5,9-11`, ROCm 7.10
+`/opt/rocm-10.0/core-10.0`, GPU 0 `:8081` untouched), comparing the baseline settings (`A0_baseline`, `STRATA_GR_Q8_GFX906=9`,
+40/40 layers on FP16 prompt path) against the recommended Phase C combination **`C1_i8_iq_down`**
+(`STRATA_V4_REPACK_GFX906=1`, `STRATA_GR_Q8_GFX906=10`, `STRATA_GEMM_Q8V_GFX906=1`, `STRATA_I8_IQ_DOWN_GFX906=1`,
+40/40 layers on `128x128` tile-8 int8 MoE prompt kernels) on `Qwen4-35B-A3B-Abliterated-ShortThink-CodeAgent-GSQ-RCO-IQ3_XXS`
+(`--max-context 327680 --kv fp16 --prefill 16384 --no-prefill-borrow --expert-cache 10240 --ple-io ram`, shared
+`/dev/shm/qwen4-35b-a3b-ngram-bf16.gguf`, DFlash2 `spec=8` `conf=0.55`). All `250/250` `Q8_0` dense/HC projections pack
+in-place (`1,423.8 MiB`, `+0.0 MiB` VRAM), `output.weight` (`Q6_K`) uses a `+397.9 MiB` shadow `v4` buffer (net VRAM
+`27,118.4 -> 27,357.0 MiB`, `+238.6 MiB`; `+0.0 MiB` over Phase B `B2`), all `10,240/10,240` experts stay 100% VRAM
+resident, and all `T=1..8` zero-doorbell HIP graphs capture cleanly (`5,518 MiB` free). Greedy (`temperature: 0`,
+`reasoning_effort: "none"`), server-reported `timings` and `usage`. Full 5-arm ablation (including `B2`, `C2a_v4_moe`,
+and `C2b_full`), parity proofs (`61/61` PASS), and raw JSON:
+[docs/gfx906-results/20261211-phase-c-v4-moe/README.md](docs/gfx906-results/20261211-phase-c-v4-moe/README.md).
 
-| Rate | Value (`v4` + `GR_Q8=10` + `Q8V=1` vs live baseline) | How it was measured |
+| Rate | Value (`C1_i8_iq_down` vs `A0_baseline`) | How it was measured |
 | --- | ---: | --- |
-| **Decode — solo single MI50, C++17 SPSC (256 tok, DFlash2 `spec=8`)** | **155.39 tok/s** (vs `139.94 tok/s`, **+11.0%**) | `predicted_per_second` (`cached_tokens: 0`), acceptance `181/239` vs `180/239` |
-| **Decode — solo single MI50, prose (256 tok, DFlash2 `spec=8`)** | **107.45 tok/s** (vs `101.38 tok/s`, **+6.0%**) | `predicted_per_second` (`cached_tokens: 0`), acceptance `122/143` vs `118/141` |
-| **Prefill — real (cold ~1.1K, `cached_tokens: 0`)** | **526.8 tok/s** (vs `491.7 tok/s`, **+7.1%**) | `(prompt_tokens − cached_tokens) / prompt_ms` (`1,177` new tok in `2,234.2 ms`); exact needle recall (`MI50-V4-PP512-OK`) |
-| **Prefill — real (cold ~12K, `cached_tokens: 0`)** | **1,337.8 tok/s** (vs `1,279.6 tok/s`, **+4.5%**) | `(prompt_tokens − cached_tokens) / prompt_ms` (`12,868` new tok in `9,619.1 ms`); exact needle recall (`MI50-V4-NEEDLE-8K-OK`) |
-| **Prefill — real (cold ~26K sustained, `cached_tokens: 0`)** | **1,347.8 tok/s** (vs `1,296.5 tok/s`, **+4.0%**) | `(prompt_tokens − cached_tokens) / prompt_ms` (`26,282` new tok in `19,499.2 ms`); exact needle recall (`MI50-V4-NEEDLE-16K-OK`) |
-| **Prefill — effective (`cached_tokens: 0`, whole prompt / prompt phase)** | **526.8 / 1,337.8 / 1,347.8 tok/s** (equals real) | `prompt_tokens / prompt_ms` with `cached_tokens: 0`; warm multi-turn cache reuse was not measured in this A/B |
+| **Decode — solo single MI50, C++17 SPSC (256 tok, DFlash2 `spec=8`)** | **141.15 tok/s** (vs `132.52 tok/s`, **+6.5%**) | `predicted_per_second` (`cached_tokens: 0`), 80-tok TTFT `339.5 ms` vs `1,018.7 ms` (**3.00×**), acceptance `165/223` vs `168/216` |
+| **Decode — solo single MI50, prose (256 tok, DFlash2 `spec=8`)** | **111.34 tok/s** (vs `102.86 tok/s`, **+8.2%**) | `predicted_per_second` (`cached_tokens: 0`), acceptance `125/168` vs `124/167` |
+| **Prefill — real (cold ~1K, `cached_tokens: 0`)** | **1,159.06 tok/s** (vs `486.43 tok/s`, **+138.3% / 2.38×**) | `(prompt_tokens − cached_tokens) / prompt_ms` (`1,112` new tok in `959.4 ms` vs `1,032` in `2,121.6 ms`); exact needle (`MI50-C-PP1K-OK`) |
+| **Prefill — real (cold ~12K, `cached_tokens: 0`)** | **1,486.16 tok/s** (vs `1,263.15 tok/s`, **+17.7%**) | `(prompt_tokens − cached_tokens) / prompt_ms` (`12,368` new tok in `8,322.1 ms` vs `11,488` in `9,094.7 ms`); exact needle (`MI50-C-NEEDLE-12K-OK`) |
+| **Prefill — real (cold ~24K sustained, `cached_tokens: 0`)** | **1,478.70 tok/s** (vs `1,279.95 tok/s`, **+15.5%**) | `(prompt_tokens − cached_tokens) / prompt_ms` (`25,897` new tok in `17,513.4 ms` vs `24,057` in `18,795.3 ms`); exact needle (`MI50-C-NEEDLE-24K-OK`) |
+| **Prefill — effective (warm ~24K Turn 2, acceptance speed only)** | **181,921.5 tok/s** (vs `147,412.8 tok/s`, **+23.4%**) | `prompt_tokens / prompt_ms` (`25,942` total = `25,911` cached + `31` new in `142.6 ms`); **real** rate on those `31` new tokens is **217.39 tok/s** (vs `189.60`, **+14.7%**); decode `167.55 tok/s`; acceptance speed only, not compute throughput |
 
-Conditions and limits for this entry: single-round live HTTP A/B on GPU 1 only (`temperature: 0`,
-`reasoning_effort: "off"`), evaluated from an isolated build tree (live `:8081`/`:8082` services were left on their
-production binary). Not measured in this pass: dual-GPU simultaneous traffic, warm Conversation Cache RAM reuse,
-multi-round variance, sampled decoding, thinking chains, `--batch > 1`, vision, MI60 hardware, or P0-4 `v4` MoE expert
-repacking (not yet implemented). The previous 2026-12-07 dual-MI50 `Qwen4-35B-A3B-UD-Q4_K_XL` observation
-(`137.6–138.5 tok/s` solo / `256.4 tok/s` dual decode, `1,528.3 tok/s` solo / `3,042.8 tok/s` dual real cold prefill,
-`43,868.0 tok/s` warm effective) and earlier v0.1.42 ROCm 10 observations remain archived verbatim in
+Conditions and limits for this entry: single-round 5-arm live HTTP A/B on GPU 1 only (`temperature: 0`,
+`reasoning_effort: "none"`), evaluated from an isolated build tree (live `:8081`/`:8082` services remain on their
+production binary until owner-approved deployment). Experimental arms `C2a_v4_moe` (`STRATA_V4_REPACK_GFX906=2`,
+`135.79` SPSC / `1,441.5` 12K real) and `C2b_full` (`+ QKVZ_MERGE + GDN_PREFETCH`, `135.17` SPSC / `1,457.1` 12K real)
+passed 100% parity (`61/61`) and 4/4 needles but trailed `C1_i8_iq_down` on this model and are documented in
+[`docs/GFX906.md`](docs/GFX906.md). Not measured in this pass: dual-GPU simultaneous traffic, multi-round variance,
+sampled decoding, thinking chains, `--batch > 1`, vision, or MI60 hardware. Earlier observations (2026-12-10
+`gfx906-kit v0.3.0`, 2026-12-07 dual-MI50 `UD-Q4_K_XL`, and v0.1.42 ROCm 10) are archived verbatim in
 [`docs/GFX906.md`](docs/GFX906.md).
 
 ## What this fork supports

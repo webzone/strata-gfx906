@@ -81,8 +81,12 @@ bool run(const strata::kernels::NativeExpertLayout& L, const Group& g, const int
     if (few) {
         // the few-rows route: the grouped kernels, whose scratch (gate, up, SwiGLU as FP32 and H as q8_1) is carved from the start of the layer's `gu_scratch`
         // (`gu_total_bytes` of it; the group launches one after the other on one stream, so each one has it to itself); `x_q8_1` is the q8_1 image of
-        // quantize_q8_1_rows (FP16 scales), same record and same entry tables as the int8 call
-        if (nr <= 0 || strata::kernels::native_expert_scratch_bytes(nr, L.n_ff) > gu_total_bytes || !upload((const void*) rec_h, kRecBytes)) return false;
+        // quantize_q8_1_rows (FP16 scales), same record and same entry tables as the int8 call.
+        // For v4-repacked gfx906 experts (L.v4), v4_moe_gfx906 writes only q8_1 H at offset 0 of scratch (never gate/up/h floats).
+        const size_t need_scr = L.v4
+                                    ? (((size_t) nr * (size_t) (L.n_ff / 32) * 36u + 255u) & ~size_t(255u))
+                                    : strata::kernels::native_expert_scratch_bytes(nr, L.n_ff);
+        if (nr <= 0 || need_scr > gu_total_bytes || !upload((const void*) rec_h, kRecBytes)) return false;
         strata::kernels::native_expert_grouped(L, (const unsigned long long*) rec_dev, (const int32_t*) (rec_dev + kRecStart), (const int32_t*) (rec_dev + kRecN),
                                                ids_identity, src_dev + r0, ne, nr, x_q8_1, (void*) gu_scratch, dm + r0 * dm_row_floats, stream);
         return true;

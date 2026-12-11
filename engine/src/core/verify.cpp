@@ -64,6 +64,7 @@
 #include "strata/kernels/kv_q4.hpp"
 #include "strata/kernels/kv_q8.hpp"
 #include "strata/kernels/native_mmvq.hpp"
+#include "strata/kernels/v4_registry_gfx906.hpp"
 #include "strata/kernels/megakernel.hpp"
 #include "strata/kernels/vhead_bitplane.hpp"
 #include "strata/core/dispatch_stats.hpp"
@@ -2238,10 +2239,30 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
 #endif
                 strata::dispatch::notef("gdn layer: conv+ab fused=%ld batch_rows=%ld", (long) fuse_ab, (long) batch_rec_);
 #ifdef STRATA_WITH_LOOP
-                if (!gdn_side_proj) mm(wqkv, qkv + (size_t) tb * C, (int) N, (int) C);   // with side_proj: above, first
+                bool qkvz_merged = false;
+#if defined(STRATA_HIP_GFX906)
+                if (!gdn_side_proj && !gdn_br && strata::kernels::v4_repack_gfx906_qkvz_merge_enabled() &&
+                    wqkv->native_data != nullptr && wg->native_data != nullptr &&
+                    wqkv->native_type == wg->native_type) {
+                    qkvz_merged = strata::kernels::v4_repack_gfx906_mmvq_pair(
+                        wqkv->native_type, wqkv->native_data, wg->native_data, xq_,
+                        qkv + (size_t) tb * C, z_ + (size_t) tb * ZV, (int) N, (int) C, (int) ZV, n, cs);
+                }
+#endif
+                if (!gdn_side_proj && !qkvz_merged) mm(wqkv, qkv + (size_t) tb * C, (int) N, (int) C);   // with side_proj: above, first
                 if (has_gdn_l) loop_lora_add(xm, (int) N, qkv + (size_t) tb * C, (int) C, pass, l, LoopTarget::kGdnQkv, n, cs);
 #else
-                if (!side_proj) mm(wqkv, qkv + (size_t) tb * C, (int) N, (int) C);   // with side_proj: above, first
+                bool qkvz_merged = false;
+#if defined(STRATA_HIP_GFX906)
+                if (!side_proj && !br && strata::kernels::v4_repack_gfx906_qkvz_merge_enabled() &&
+                    wqkv->native_data != nullptr && wg->native_data != nullptr &&
+                    wqkv->native_type == wg->native_type) {
+                    qkvz_merged = strata::kernels::v4_repack_gfx906_mmvq_pair(
+                        wqkv->native_type, wqkv->native_data, wg->native_data, xq_,
+                        qkv + (size_t) tb * C, z_ + (size_t) tb * ZV, (int) N, (int) C, (int) ZV, n, cs);
+                }
+#endif
+                if (!side_proj && !qkvz_merged) mm(wqkv, qkv + (size_t) tb * C, (int) N, (int) C);   // with side_proj: above, first
 #endif
                 stamp(l, 2, grp);
                 if (batch_rec_) {   // contiguous rows may be proposals for the same slot
@@ -2292,10 +2313,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                              n, cs);
                 stamp(l, 4, grp);
 #ifdef STRATA_WITH_LOOP
-                if (!gdn_side_proj) mm(wg, z_ + (size_t) tb * ZV, (int) N, (int) ZV);
+                if (!gdn_side_proj && !qkvz_merged) mm(wg, z_ + (size_t) tb * ZV, (int) N, (int) ZV);
                 if (has_gdn_l) loop_lora_add(xm, (int) N, z_ + (size_t) tb * ZV, (int) ZV, pass, l, LoopTarget::kGdnZ, n, cs);
 #else
-                if (!side_proj) mm(wg, z_ + (size_t) tb * ZV, (int) N, (int) ZV);
+                if (!side_proj && !qkvz_merged) mm(wg, z_ + (size_t) tb * ZV, (int) N, (int) ZV);
 #endif
                 stamp(l, 5, grp);
 #ifdef STRATA_WITH_LOOP
@@ -3279,8 +3300,12 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                                            ? native_expert_layout_nib(f.gu_type, f.d_type, f.n_embd, f.n_ff)
                                            : native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff);
 #else
-                (void) vram;
                 NativeExpertLayout L = native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff);
+#endif
+#if defined(STRATA_HIP_GFX906)
+                if (vram && strata::kernels::v4_repack_gfx906_expert_layer(device_ >= 0 ? device_ : 0, l)) L.v4 = true;
+#elif !STRATA_EXPERT_NIBBLE_BUILT
+                (void) vram;
 #endif
                 if (f.had_d) { L.had_block = f.had_block; L.d_signs = had_sh_; }   // APR: h is rotated in there
                 native_expert_grouped(L, gp, gs, gn, p_dst, p_tok, cap, cap,

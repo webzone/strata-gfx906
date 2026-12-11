@@ -632,7 +632,8 @@ static __device__ __forceinline__ void v4_mmvq_body(const uint8_t* __restrict__ 
                                                     const gguf::Q81Block* __restrict__ x,
                                                     int64_t x_stride_blocks, float* __restrict__ out,
                                                     int64_t out_stride, int64_t N, int64_t nsb_full, int rem,
-                                                    std::size_t rg_bytes, int64_t part_stride) {
+                                                    std::size_t rg_bytes, int64_t part_stride,
+                                                    int64_t rg_idx) {
     constexpr int W = v4_sb_words<TYPE>();
     constexpr int SB_Q8 = v4_sb_q8_blocks<TYPE>();
     extern __shared__ float red[];
@@ -643,7 +644,7 @@ static __device__ __forceinline__ void v4_mmvq_body(const uint8_t* __restrict__ 
     const int wg = static_cast<int>(blockIdx.y) * S + wave;
     const int SG = S * static_cast<int>(gridDim.y);
 
-    const uint8_t* base = w_mat + static_cast<std::size_t>(blockIdx.x) * rg_bytes;
+    const uint8_t* base = w_mat + static_cast<std::size_t>(rg_idx) * rg_bytes;
     ConstScalarPtr<int> y_base = as_const_scalar_ptr<int>(x);
     const int64_t ystride_i = x_stride_blocks * 9;
 
@@ -667,7 +668,7 @@ static __device__ __forceinline__ void v4_mmvq_body(const uint8_t* __restrict__ 
     __syncthreads();
 
     if (wave == 0) {
-        const int64_t row = static_cast<int64_t>(blockIdx.x) * 64 + lane;
+        const int64_t row = rg_idx * 64 + lane;
         if (row < N) {
 #pragma unroll
             for (int t = 0; t < NT; ++t) {
@@ -685,7 +686,26 @@ __attribute__((amdgpu_waves_per_eu(NT == 1 ? 4 : 2)))
 k_v4_mmvq(const uint8_t* __restrict__ w_mat, const gguf::Q81Block* __restrict__ x, int64_t x_stride_blocks,
           float* __restrict__ out, int64_t out_stride, int64_t N, int64_t nsb_full, int rem,
           std::size_t rg_bytes, int64_t part_stride) {
-    v4_mmvq_body<TYPE, NT>(w_mat, x, x_stride_blocks, out, out_stride, N, nsb_full, rem, rg_bytes, part_stride);
+    v4_mmvq_body<TYPE, NT>(w_mat, x, x_stride_blocks, out, out_stride, N, nsb_full, rem, rg_bytes, part_stride,
+                           static_cast<int64_t>(blockIdx.x));
+}
+
+// Zero-VRAM dual-matrix v4 MMVQ sharing the same x_q8_1 input (e.g. attn_qkv+attn_gate, attn_k+attn_v, shared gate+up).
+// Bit-identical to two separate k_v4_mmvq calls when both matrices use the same wave count S.
+template <int TYPE, int NT>
+__global__ void __launch_bounds__(512)
+__attribute__((amdgpu_waves_per_eu(NT == 1 ? 4 : 2)))
+k_v4_mmvq_pair(const uint8_t* __restrict__ w1, int64_t n_rg1, int64_t N1, float* __restrict__ y1,
+               const uint8_t* __restrict__ w2, int64_t N2, float* __restrict__ y2,
+               const gguf::Q81Block* __restrict__ x, int64_t x_stride_blocks,
+               int64_t nsb_full, int rem, std::size_t rg_bytes) {
+    const int64_t bx = static_cast<int64_t>(blockIdx.x);
+    const bool first = (bx < n_rg1);
+    const uint8_t* const w = first ? w1 : w2;
+    float* const y = first ? y1 : y2;
+    const int64_t N = first ? N1 : N2;
+    const int64_t rg = first ? bx : (bx - n_rg1);
+    v4_mmvq_body<TYPE, NT>(w, x, x_stride_blocks, y, N, N, nsb_full, rem, rg_bytes, 0, rg);
 }
 
 template <int TYPE>
@@ -698,10 +718,11 @@ k_v4_mmvq_ids(const uint8_t* __restrict__ w0, std::size_t mat_bytes, const int32
     const int32_t eid = ids[z];
     v4_mmvq_body<TYPE, 1>(w0 + static_cast<std::size_t>(eid) * mat_bytes,
                           x + static_cast<int64_t>(z) * x_stride_blocks, 0,
-                          out + static_cast<int64_t>(z) * out_stride, 0, N, nsb_full, rem, rg_bytes, 0);
+                          out + static_cast<int64_t>(z) * out_stride, 0, N, nsb_full, rem, rg_bytes, 0,
+                          static_cast<int64_t>(blockIdx.x));
 }
 
-__global__ void __launch_bounds__(256)
+static __global__ void __launch_bounds__(256)
 k_v4_splitk_reduce(const float* __restrict__ part, int ks, int64_t part_stride, float* __restrict__ out,
                    int64_t out_stride, int64_t N, int ncols) {
     const int64_t idx = static_cast<int64_t>(blockIdx.x) * 256 + threadIdx.x;
@@ -819,6 +840,61 @@ inline bool launch_typed(const void* w_v4, const V4Layout& L, const gguf::Q81Blo
     return true;
 }
 
+template <int TYPE, int NT>
+inline void launch_pair_exact_nt(const void* w1, const V4Layout& L1, float* y1,
+                                 const void* w2, const V4Layout& L2, float* y2,
+                                 const gguf::Q81Block* x_q8_1, int S, hipStream_t stream) {
+    const int64_t x_stride_blocks = L1.K >> 5;
+    const std::size_t smem = static_cast<std::size_t>(NT) * static_cast<std::size_t>(S) * 64u * sizeof(float);
+    const dim3 grid(static_cast<unsigned int>(L1.n_rg + L2.n_rg), 1u, 1u);
+    const dim3 block(static_cast<unsigned int>(S * 64), 1u, 1u);
+    hipLaunchKernelGGL(HIP_KERNEL_NAME(k_v4_mmvq_pair<TYPE, NT>), grid, block, smem, stream,
+                       static_cast<const uint8_t*>(w1), L1.n_rg, L1.N, y1,
+                       static_cast<const uint8_t*>(w2), L2.N, y2,
+                       x_q8_1, x_stride_blocks, L1.nsb_full, L1.rem, L1.rg_bytes);
+}
+
+template <int TYPE>
+inline bool launch_pair_typed(const void* w1, const V4Layout& L1, float* y1,
+                              const void* w2, const V4Layout& L2, float* y2,
+                              const gguf::Q81Block* x_q8_1, int ncols, hipStream_t stream) {
+    if (ncols <= 0) return false;
+    const int S1 = pick_waves_per_block(L1);
+    const int S2 = pick_waves_per_block(L2);
+    if (S1 != S2) {
+        return launch_typed<TYPE>(w1, L1, x_q8_1, y1, ncols, stream, nullptr, 0) &&
+               launch_typed<TYPE>(w2, L2, x_q8_1, y2, ncols, stream, nullptr, 0);
+    }
+    const int64_t x_stride_blocks = L1.K >> 5;
+    int col = 0;
+    while (col < ncols) {
+        const int rem = ncols - col;
+        int take = rem >= 8 ? 8 : rem;
+        if (take == 8 && !kernel_spills_ok<TYPE, 8>()) take = 4;
+        if (take == 7 && !kernel_spills_ok<TYPE, 7>()) take = 4;
+        if (take == 6 && !kernel_spills_ok<TYPE, 6>()) take = 4;
+        if (take == 5 && !kernel_spills_ok<TYPE, 5>()) take = 4;
+        if (take == 4 && !kernel_spills_ok<TYPE, 4>()) take = 2;
+        if (take == 3 && !kernel_spills_ok<TYPE, 3>()) take = 2;
+        if (take == 2 && !kernel_spills_ok<TYPE, 2>()) take = 1;
+        const gguf::Q81Block* xc = x_q8_1 + static_cast<int64_t>(col) * x_stride_blocks;
+        float* y1c = y1 + static_cast<int64_t>(col) * L1.N;
+        float* y2c = y2 + static_cast<int64_t>(col) * L2.N;
+        switch (take) {
+            case 1: launch_pair_exact_nt<TYPE, 1>(w1, L1, y1c, w2, L2, y2c, xc, S1, stream); break;
+            case 2: launch_pair_exact_nt<TYPE, 2>(w1, L1, y1c, w2, L2, y2c, xc, S1, stream); break;
+            case 3: launch_pair_exact_nt<TYPE, 3>(w1, L1, y1c, w2, L2, y2c, xc, S1, stream); break;
+            case 4: launch_pair_exact_nt<TYPE, 4>(w1, L1, y1c, w2, L2, y2c, xc, S1, stream); break;
+            case 5: launch_pair_exact_nt<TYPE, 5>(w1, L1, y1c, w2, L2, y2c, xc, S1, stream); break;
+            case 6: launch_pair_exact_nt<TYPE, 6>(w1, L1, y1c, w2, L2, y2c, xc, S1, stream); break;
+            case 7: launch_pair_exact_nt<TYPE, 7>(w1, L1, y1c, w2, L2, y2c, xc, S1, stream); break;
+            default: launch_pair_exact_nt<TYPE, 8>(w1, L1, y1c, w2, L2, y2c, xc, S1, stream); break;
+        }
+        col += take;
+    }
+    return true;
+}
+
 template <int TYPE>
 inline bool launch_ids_typed(const void* w0_v4, const V4Layout& L, const int32_t* ids,
                              const gguf::Q81Block* x_q8_1, int64_t x_stride_blocks, float* y, int64_t y_stride,
@@ -856,6 +932,25 @@ inline bool launch_mmvq(int ggml_type, const void* w_v4, const V4Layout& L, cons
         case gguf::kTypeQ5_K:   return detail::launch_typed<gguf::kTypeQ5_K>(w_v4, L, x_q8_1, y, ncols, stream, splitk_buf, splitk_bytes);
         case gguf::kTypeQ6_K:   return detail::launch_typed<gguf::kTypeQ6_K>(w_v4, L, x_q8_1, y, ncols, stream, splitk_buf, splitk_bytes);
         case gguf::kTypeIQ4_XS: return detail::launch_typed<gguf::kTypeIQ4_XS>(w_v4, L, x_q8_1, y, ncols, stream, splitk_buf, splitk_bytes);
+        default:                return false;
+    }
+}
+
+inline bool launch_mmvq_pair(int ggml_type, const void* w1_v4, const V4Layout& L1, float* y1,
+                             const void* w2_v4, const V4Layout& L2, float* y2,
+                             const gguf::Q81Block* x_q8_1, int ncols, hipStream_t stream) {
+    if (!L1.valid() || !L2.valid() || L1.type != ggml_type || L2.type != ggml_type || L1.K != L2.K ||
+        w1_v4 == nullptr || w2_v4 == nullptr || x_q8_1 == nullptr || y1 == nullptr || y2 == nullptr || ncols <= 0) {
+        return false;
+    }
+    switch (ggml_type) {
+        case gguf::kTypeQ8_0:   return detail::launch_pair_typed<gguf::kTypeQ8_0>(w1_v4, L1, y1, w2_v4, L2, y2, x_q8_1, ncols, stream);
+        case gguf::kTypeQ4_0:   return detail::launch_pair_typed<gguf::kTypeQ4_0>(w1_v4, L1, y1, w2_v4, L2, y2, x_q8_1, ncols, stream);
+        case gguf::kTypeIQ4_NL: return detail::launch_pair_typed<gguf::kTypeIQ4_NL>(w1_v4, L1, y1, w2_v4, L2, y2, x_q8_1, ncols, stream);
+        case gguf::kTypeQ4_K:   return detail::launch_pair_typed<gguf::kTypeQ4_K>(w1_v4, L1, y1, w2_v4, L2, y2, x_q8_1, ncols, stream);
+        case gguf::kTypeQ5_K:   return detail::launch_pair_typed<gguf::kTypeQ5_K>(w1_v4, L1, y1, w2_v4, L2, y2, x_q8_1, ncols, stream);
+        case gguf::kTypeQ6_K:   return detail::launch_pair_typed<gguf::kTypeQ6_K>(w1_v4, L1, y1, w2_v4, L2, y2, x_q8_1, ncols, stream);
+        case gguf::kTypeIQ4_XS: return detail::launch_pair_typed<gguf::kTypeIQ4_XS>(w1_v4, L1, y1, w2_v4, L2, y2, x_q8_1, ncols, stream);
         default:                return false;
     }
 }

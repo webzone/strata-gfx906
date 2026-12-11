@@ -64,6 +64,10 @@ __host__ __device__ constexpr bool i8_d_type(int t) { return t == 12 || t == 20 
 #else
 __host__ __device__ constexpr bool i8_d_type(int t) { return t == 20 || t == 42 || t == 6 || t == 8 || t == 7 || t == 13 || t == 14; }
 #endif   // (13, 14: Q5_K / Q6_K down of UD-Q4_K_XL; n_ff must be a whole number of 256-value super-blocks, native_expert_i8_supported)
+#if defined(STRATA_HIP_GFX906)
+// Opt-in (STRATA_I8_IQ_DOWN_GFX906=1 or STRATA_V4_REPACK_GFX906>=2): unlock i8_expert tile-8 sdot4 down kernels for IQ2/IQ3/IQ1_M.
+__host__ __device__ constexpr bool i8_d_type_iq_ext(int t) { return t == 16 || t == 17 || t == 18 || t == 21 || t == 22 || t == 29; }
+#endif
 // Third wave: the K-quants Q4_K (12), Q5_K (13), Q6_K (14) as gate/up and Q5_1 (7) as down.  Q4_K / Q5_K / Q5_1 have a per-32-value minimum: w = base * s * q + min, so
 // sum w x = d_x (base s sum(q a) + min sum(a)): the kernel keeps d_x * sum(a) of every activation block in shared memory (s_as, summed with dp4a when the block is staged) and
 // the decode puts the float `min` (-dmin * m, or + m for Q5_1) in the fourth word of the scale record: one fma more per (row, entry, sub-block).  Q6_K has two int8 scales per 32
@@ -236,6 +240,92 @@ __device__ __forceinline__ void i8_load(I8P blob, const I8Off& of, int st, uint3
         r[4] = i8_ld16(a);
     }
 }
+#if defined(STRATA_HIP_GFX906)
+// Coalesced wave64 reader for N consecutive 32-bit words starting at byte offset B inside a full v4 superblock (W dwords).
+template <int W, int N>
+__device__ __forceinline__ void i8_v4_ld32_span(const uint8_t* sb, int B, int lane, uint32_t* out) {
+    const int w0 = B >> 2;
+    if ((B & 3) == 0) {
+#pragma unroll
+        for (int k = 0; k < N; ++k) out[k] = gfx906::v4::load_word<W>(sb, w0 + k, lane);
+    } else {
+        uint32_t prev = gfx906::v4::load_word<W>(sb, w0, lane);
+#pragma unroll
+        for (int k = 0; k < N; ++k) {
+            const uint32_t cur = gfx906::v4::load_word<W>(sb, w0 + 1 + k, lane);
+            out[k] = gfx906::alignbyte(cur, prev, (unsigned) (B & 3));
+            prev = cur;
+        }
+    }
+}
+
+// Coalesced wave64 v4 loader matching i8_load_bp<T>'s exact raw word layout for all 13 v4-eligible expert formats.
+// `sb` is the 32-value sub-block index along K (0 .. K/32 - 1), `rg_bytes = 64 * row_bytes`.
+template <int T>
+__device__ __forceinline__ void i8_load_v4(const uint8_t* mat_base, size_t rg_bytes, int row, int sb,
+                                           uint32_t (&r)[I8NR<T>]) {
+    if constexpr (T == 12 || T == 13 || T == 14 || T == 23 || T == 29 || T == 8 ||
+                  T == 16 || T == 17 || T == 18 || T == 20 || T == 21 || T == 22 || T == 42) {
+        constexpr int BV = i8_block_vals(T);
+        constexpr int BS = i8_block_bytes(T);
+        constexpr int G = (BS % 4 == 0) ? 1 : 2;
+        constexpr int W = (G * BS) / 4;
+        const int bi = (BV == 256) ? (sb >> 3) : (BV == 64 ? (sb >> 1) : sb);
+        const int ib = (BV == 256) ? (sb & 7) : (BV == 64 ? (sb & 1) : 0);
+        const int rg = row >> 6;
+        const int lane = row & 63;
+        const int v4_sb = (G == 2) ? (bi >> 1) : bi;
+        const int bo = (G == 2) ? ((bi & 1) * BS) : 0;
+        const uint8_t* const sbp = mat_base + (size_t) rg * rg_bytes + (size_t) v4_sb * (size_t) (W * 256);
+        if constexpr (T == 12 || T == 13) {
+            constexpr int QS = T == 12 ? 16 : 48;
+            i8_v4_ld32_span<W, 8>(sbp, QS + 32 * (ib >> 1), lane, &r[0]);
+            i8_v4_ld32_span<W, 4>(sbp, 0, lane, &r[8]);
+            if constexpr (T == 13) i8_v4_ld32_span<W, 8>(sbp, 16, lane, &r[12]);
+        } else if constexpr (T == 14) {
+            const int h = ib >> 2, k4 = ib & 3;
+            i8_v4_ld32_span<W, 8>(sbp, bo + 64 * h + 32 * (k4 & 1), lane, &r[0]);
+            i8_v4_ld32_span<W, 8>(sbp, bo + 128 + 32 * h, lane, &r[8]);
+            r[16] = gfx906::v4::v4_rd16<W>(sbp, bo + 192 + 2 * ib, lane);
+            r[17] = gfx906::v4::v4_rd16<W>(sbp, bo + 208, lane);
+        } else if constexpr (T == 23) {
+            i8_v4_ld32_span<W, 4>(sbp, 8 + 16 * ib, lane, &r[0]);
+            i8_v4_ld32_span<W, 2>(sbp, 0, lane, &r[4]);
+        } else if constexpr (T == 29) {
+            r[0] = gfx906::v4::v4_rd32<W>(sbp, 4 * ib, lane);
+            r[1] = gfx906::v4::v4_rd16<W>(sbp, 32 + 2 * ib, lane);
+            r[2] = gfx906::v4::v4_rd32<W>(sbp, 48, lane);
+            r[3] = gfx906::v4::v4_rd32<W>(sbp, 52, lane);
+        } else if constexpr (T == 8) {
+            i8_v4_ld32_span<W, 8>(sbp, bo + 2, lane, &r[0]);
+            r[8] = gfx906::v4::v4_rd16<W>(sbp, bo, lane);
+        } else if constexpr (T == 16 || T == 17 || T == 42) {
+            i8_v4_ld32_span<W, 2>(sbp, bo + 2 + 8 * ib, lane, &r[0]);
+            r[2] = gfx906::v4::v4_rd16<W>(sbp, bo, lane);
+            if constexpr (T == 17) r[3] = gfx906::v4::v4_rd8<W>(sbp, bo + 66 + ib, lane);
+        } else if constexpr (T == 22) {
+            r[0] = gfx906::v4::v4_rd32<W>(sbp, bo + 2 + 4 * ib, lane);
+            r[1] = gfx906::v4::v4_rd32<W>(sbp, bo + 34 + 4 * ib, lane);
+            r[2] = gfx906::v4::v4_rd16<W>(sbp, bo, lane);
+            r[3] = gfx906::v4::v4_rd8<W>(sbp, bo + 66 + ib, lane);
+            r[4] = gfx906::v4::v4_rd8<W>(sbp, bo + 74 + ib, lane);
+        } else if constexpr (T == 18) {
+            i8_v4_ld32_span<W, 2>(sbp, bo + 2 + 8 * ib, lane, &r[0]);
+            r[2] = gfx906::v4::v4_rd32<W>(sbp, bo + 66 + 4 * ib, lane);
+            r[3] = gfx906::v4::v4_rd16<W>(sbp, bo, lane);
+        } else if constexpr (T == 21) {
+            i8_v4_ld32_span<W, 2>(sbp, bo + 2 + 8 * ib, lane, &r[0]);
+            r[2] = gfx906::v4::v4_rd32<W>(sbp, bo + 74 + 4 * ib, lane);
+            r[3] = gfx906::v4::v4_rd16<W>(sbp, bo, lane);
+            r[4] = gfx906::v4::v4_rd8<W>(sbp, bo + 66 + ib, lane);
+            r[5] = gfx906::v4::v4_rd8<W>(sbp, bo + 106 + (ib >> 1), lane);
+        } else {  // T == 20 (IQ4_NL)
+            i8_v4_ld32_span<W, 4>(sbp, bo + 2, lane, &r[0]);
+            r[4] = gfx906::v4::v4_rd16<W>(sbp, bo, lane);
+        }
+    }
+}
+#endif
 template <int T>
 __device__ __forceinline__ void i8_pack(const uint32_t (&r)[I8NR<T>], int ib, uint32_t (&w)[I8NW<T>]) {
     if constexpr (T == 12 || T == 13) {
@@ -632,7 +722,12 @@ i8_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __restr
     if (bisect == 3) return;
 
     // the weight sub-block of this thread: row wr of the tile, 32 values wp of each stage
+#if defined(STRATA_HIP_GFX906)
+    const int wr = L.v4 ? (tid & 63) : (tid >> 2);
+    const int wp = L.v4 ? (tid >> 6) : (tid & 3);
+#else
     const int wr = tid >> 2, wp = tid & 3;
+#endif
     uint32_t row_off;
     if constexpr (GU) row_off = (uint32_t) ((wr >= 32 ? L.up_off : (size_t) 0) + (size_t) (blockIdx.y * 32 + (wr & 31)) * wrb);
     else row_off = (uint32_t) (L.down_off + (size_t) (blockIdx.y * 64 + wr) * wrb);
@@ -646,7 +741,18 @@ i8_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __restr
         a_vo = (uint32_t) ((size_t) (src >= 0 ? src : 0) * (size_t) ((K / 32) * 36) + (size_t) (tid & 3) * 36);
     }
 
+#if defined(STRATA_HIP_GFX906)
+    const uint8_t* const v4_blob = gfx906::uniform_ptr(reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(grp_ptr[g])));
+    const uint8_t* const v4_mat = GU ? (wr >= 32 ? v4_blob + L.up_off : v4_blob) : (v4_blob + L.down_off);
+    const int v4_row = GU ? ((int) blockIdx.y * 32 + (wr & 31)) : ((int) blockIdx.y * 64 + wr);
+    const size_t v4_rg_bytes = 64u * wrb;
+    auto load_w = [&](int st, uint32_t (&r)[I8NR<T>]) {
+        if (L.v4) i8_load_v4<T>(v4_mat, v4_rg_bytes, v4_row, 4 * st + wp, r);
+        else i8_load<T>(blob, woff, st, r);
+    };
+#else
     auto load_w = [&](int st, uint32_t (&r)[I8NR<T>]) { i8_load<T>(blob, woff, st, r); };
+#endif
     auto store_w = [&](int b, int st, const uint32_t (&r)[I8NR<T>]) {
         uint32_t q[8], w[I8NW<T>];
         int m0, m1;
@@ -993,7 +1099,12 @@ i8b_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __rest
     __syncthreads();
 
     // weights: thread = (tile row wr, sub-block wp of the stage's two); the tile's rows 0..63 are gate features, 64..127 up features (GU), or 128 down rows
+#if defined(STRATA_HIP_GFX906)
+    const int wr = L.v4 ? ((tid & 63) + ((tid >> 7) << 6)) : (tid >> 1);
+    const int wp = L.v4 ? ((tid >> 6) & 1) : (tid & 1);
+#else
     const int wr = tid >> 1, wp = tid & 1;
+#endif
     size_t row_off;
     if constexpr (GU) row_off = (wr >= 64 ? L.up_off : (size_t) 0) + (size_t) (blockIdx.y * 64 + (wr & 63)) * wrb;
     else row_off = L.down_off + (size_t) (blockIdx.y * 128 + wr) * wrb;
@@ -1007,8 +1118,20 @@ i8b_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __rest
         a_vo = (uint32_t) ((size_t) (src >= 0 ? src : 0) * (size_t) ((K / 32) * 36) + (size_t) ba * 36);
     }
 
+#if defined(STRATA_HIP_GFX906)
+    const uint8_t* const v4_blob = gfx906::uniform_ptr(reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(grp_ptr[g])));
+    const uint8_t* const v4_mat = GU ? (wr >= 64 ? v4_blob + L.up_off : v4_blob) : (v4_blob + L.down_off);
+    const int v4_row = GU ? ((int) blockIdx.y * 64 + (wr & 63)) : ((int) blockIdx.y * 128 + wr);
+    const size_t v4_rg_bytes = 64u * wrb;
+#endif
     auto load_w = [&](int st, uint32_t (&r)[I8NR<T>]) {
         const int sb = 2 * st + wp;
+#if defined(STRATA_HIP_GFX906)
+        if (L.v4) {
+            i8_load_v4<T>(v4_mat, v4_rg_bytes, v4_row, sb, r);
+            return;
+        }
+#endif
         int bi, ib;
         if constexpr (i8_block_vals(T) == 256) { bi = sb >> 3; ib = sb & 7; }
         else if constexpr (i8_block_vals(T) == 64) { bi = sb >> 1; ib = sb & 1; }
@@ -1235,7 +1358,16 @@ size_t i8_smem_bytes(int gu, int dt, int tm, bool gg = false) {
     const size_t a = gu == 16 ? i8_sm<16>(tm, gg) : gu == 17 ? i8_sm<17>(tm, gg) : gu == 18 ? i8_sm<18>(tm, gg) : gu == 21 ? i8_sm<21>(tm, gg) : gu == 23 ? i8_sm<23>(tm, gg) :
                      gu == 29 ? i8_sm<29>(tm, gg) : gu == 42 ? i8_sm<42>(tm, gg) : gu == 12 ? i8_sm<12>(tm, gg) : gu == 13 ? i8_sm<13>(tm, gg) : gu == 14 ? i8_sm<14>(tm, gg) :
                      gu == 8 ? i8_sm<8>(tm, gg) : i8_sm<22>(tm, gg);
+#if defined(STRATA_HIP_GFX906)
+    const size_t b = dt == 20 ? i8_sm<20>(tm, gg) : dt == 6 ? i8_sm<6>(tm, gg) : dt == 8 ? i8_sm<8>(tm, gg) : dt == 7 ? i8_sm<7>(tm, gg) :
 #ifdef STRATA_Q4_OPT
+                     dt == 12 ? i8_sm<12>(tm, gg) :
+#endif
+                     dt == 13 ? i8_sm<13>(tm, gg) : dt == 14 ? i8_sm<14>(tm, gg) :
+                     dt == 16 ? i8_sm<16>(tm, gg) : dt == 17 ? i8_sm<17>(tm, gg) : dt == 18 ? i8_sm<18>(tm, gg) :
+                     dt == 21 ? i8_sm<21>(tm, gg) : dt == 22 ? i8_sm<22>(tm, gg) : dt == 29 ? i8_sm<29>(tm, gg) :
+                     i8_sm<42>(tm, gg);
+#elif defined(STRATA_Q4_OPT)
     const size_t b = dt == 20 ? i8_sm<20>(tm, gg) : dt == 6 ? i8_sm<6>(tm, gg) : dt == 8 ? i8_sm<8>(tm, gg) : dt == 7 ? i8_sm<7>(tm, gg) : dt == 12 ? i8_sm<12>(tm, gg) : dt == 13 ? i8_sm<13>(tm, gg) :
                      dt == 14 ? i8_sm<14>(tm, gg) : i8_sm<42>(tm, gg);
 #else

@@ -24,7 +24,9 @@
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
 #if defined(STRATA_HIP_GFX906)
+#include "strata/kernels/v4_registry_gfx906.hpp"
 #include "gfx906_kit/gfx906_gguf_dot.cuh"
+#include "gfx906_kit/quant/v4_mmvq.cuh"
 #endif
 
 #define GGML_COMMON_DECL_CUDA
@@ -6982,14 +6984,34 @@ size_t native_expert_i8_scratch_bytes(int64_t cap_entries, int64_t cap_groups, i
 }
 
 bool native_expert_i8_supported(const NativeExpertLayout& L) noexcept {
-#ifdef STRATA_Q4_OPT   // qwen4-opt: Q4_K (type 12) as the down type, needs a whole number of 256-value super-blocks like Q5_K / Q6_K, and STRATA_Q4_OPT != 0
+#if defined(STRATA_HIP_GFX906)
+    const bool d_iq_ext = i8_d_type_iq_ext(L.d_type) && v4_repack_gfx906_i8_iq_down_enabled();
+    const bool d_ok = i8_d_type(L.d_type) || d_iq_ext;
+    const bool nff_256 = (L.d_type == 13 || L.d_type == 14 || d_iq_ext
+#ifdef STRATA_Q4_OPT
+                          || L.d_type == 12
+#endif
+                         );
+    if (L.v4 && !v4_repack_gfx906_expert_layer_eligible(L.gu_type, L.d_type, L.n_embd, L.n_ff,
+                                                        L.up_off, L.down_off, L.tail_off, L.had_block)) {
+        return false;
+    }
+    return i8_gu_type(L.gu_type) && d_ok &&
+#ifdef STRATA_Q4_OPT
+           (L.d_type != 12 || strata::core::q4_opt_enabled()) &&
+#endif
+           !L.gu_nib && L.tail_off == 0 && L.had_block == 0 && L.n_embd % 256 == 0 &&
+           L.n_ff % 128 == 0 && (!nff_256 || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&
+           i8_smem_bytes(L.gu_type, L.d_type, 2) <= i8_smem_limit();
+#elif defined(STRATA_Q4_OPT)   // qwen4-opt: Q4_K (type 12) as the down type, needs a whole number of 256-value super-blocks like Q5_K / Q6_K, and STRATA_Q4_OPT != 0
     return i8_gu_type(L.gu_type) && i8_d_type(L.d_type) && (L.d_type != 12 || strata::core::q4_opt_enabled()) && !L.gu_nib && L.tail_off == 0 && L.had_block == 0 && L.n_embd % 256 == 0 &&
            L.n_ff % 128 == 0 && ((L.d_type != 12 && L.d_type != 13 && L.d_type != 14) || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
+           i8_smem_bytes(L.gu_type, L.d_type, 2) <= i8_smem_limit();                  // the smallest tile fits the device's shared memory per block
 #else
     return i8_gu_type(L.gu_type) && i8_d_type(L.d_type) && !L.gu_nib && L.tail_off == 0 && L.had_block == 0 && L.n_embd % 256 == 0 &&
            L.n_ff % 128 == 0 && ((L.d_type != 13 && L.d_type != 14) || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
-#endif
            i8_smem_bytes(L.gu_type, L.d_type, 2) <= i8_smem_limit();                  // the smallest tile fits the device's shared memory per block
+#endif
 }
 
 void native_expert_i8_quantize(const float* x, int64_t n_rows, int64_t n_cols, void* y, void* stream) {
@@ -7107,6 +7129,14 @@ void native_expert_i8(const NativeExpertLayout& L, const unsigned long long* grp
 #endif
     else if (L.d_type == 13) i8_launch<13, false>(tm, a, s);
     else if (L.d_type == 14) i8_launch<14, false>(tm, a, s);
+#if defined(STRATA_HIP_GFX906)
+    else if (L.d_type == 16) i8_launch<16, false>(tm, a, s);
+    else if (L.d_type == 17) i8_launch<17, false>(tm, a, s);
+    else if (L.d_type == 18) i8_launch<18, false>(tm, a, s);
+    else if (L.d_type == 21) i8_launch<21, false>(tm, a, s);
+    else if (L.d_type == 22) i8_launch<22, false>(tm, a, s);
+    else if (L.d_type == 29) i8_launch<29, false>(tm, a, s);
+#endif
     else i8_launch<42, false>(tm, a, s);
     check("native_expert_i8/down");
 }
@@ -7143,6 +7173,7 @@ bool native_expert_expdec_takes(const NativeExpertLayout& L, bool& gu, bool& dow
 
 #if defined(STRATA_HIP_GFX906)
 #include "kq_expert_gfx906.cuh"
+#include "v4_moe_gfx906.cuh"
 #endif
 
 void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long* grp_ptr, const int32_t* grp_start,
@@ -7152,6 +7183,18 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
     if (cap_groups <= 0 || cap_entries <= 0) return;
     strata::dispatch::kernel(strata::dispatch::kExpert, 0, L.gu_type, (int) L.n_embd, (int) L.n_ff, L.d_type);   // BW-MEASURE: one grouped expert call
     if (L.n_ff % 32 != 0) { std::fprintf(stderr, "native_expert_grouped: n_ff %lld\n", (long long) L.n_ff); std::exit(1); }
+#if defined(STRATA_HIP_GFX906)
+    if (L.v4) {
+        if (!v4_moe906::launch_grouped(L, grp_ptr, grp_start, n_groups, ent_dst, ent_tok,
+                                       cap_groups, cap_entries, x_q8_1, scratch, out, stream, g_exp_phase)) {
+            std::fprintf(stderr, "native_expert_grouped: FATAL: v4_moe906 unsupported layout (gu=%d d=%d n_embd=%lld n_ff=%lld)\n",
+                         L.gu_type, L.d_type, (long long) L.n_embd, (long long) L.n_ff);
+            std::exit(1);
+        }
+        check("native_expert_grouped/v4_moe906");
+        return;
+    }
+#endif
     // Blackwell sm_120/sm_121 Tensor Core NVFP4 grouped verify (T >= 2, cap_entries > 10):
     // single-token T=1 (cap_entries <= 10) stays on sub-warp row_dot_20_sub8 to avoid m16n8k16 N=8 padding.
     if (!g_grouped_v1 && cap_entries > 10 && L.gu_type == 40 && L.d_type == 40 && !L.gu_nib && L.had_block == 0 && g_exp_phase == 0 &&

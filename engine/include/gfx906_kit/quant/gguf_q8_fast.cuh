@@ -82,6 +82,28 @@ static __device__ __forceinline__ uint32_t rd16(const uint32_t (&w)[W], int B) {
     return (B & 3) == 3 ? (rd8(w, B) | (rd8(w, B + 1) << 8)) : ((w[B >> 2] >> (8 * (B & 3))) & 0xFFFFu);
 }
 
+// Coalesced wave64 byte-offset readers directly from a full v4 superblock (W dwords, 64 rows interleaved by lane).
+template <int W>
+static __device__ __forceinline__ uint32_t v4_rd8(const uint8_t* sb, int B, int lane) {
+    return (load_word<W>(sb, B >> 2, lane) >> (8 * (B & 3))) & 0xFFu;
+}
+
+template <int W>
+static __device__ __forceinline__ uint32_t v4_rd16(const uint8_t* sb, int B, int lane) {
+    if ((B & 3) == 3) {
+        return v4_rd8<W>(sb, B, lane) | (v4_rd8<W>(sb, B + 1, lane) << 8);
+    }
+    return (load_word<W>(sb, B >> 2, lane) >> (8 * (B & 3))) & 0xFFFFu;
+}
+
+template <int W>
+static __device__ __forceinline__ uint32_t v4_rd32(const uint8_t* sb, int B, int lane) {
+    const uint32_t w0 = load_word<W>(sb, B >> 2, lane);
+    if ((B & 3) == 0) return w0;
+    const uint32_t w1 = load_word<W>(sb, (B >> 2) + 1, lane);
+    return alignbyte(w1, w0, static_cast<unsigned int>(B & 3));
+}
+
 // Load one v4 Q8_0 superblock (2 GGUF Q8_0 blocks = 68 B = 17 dwords) for `lane`.
 static __device__ __forceinline__ void q8v4_load(const uint8_t* sb, int lane, uint32_t (&w)[17]) {
     load_sb<17>(sb, lane, w);

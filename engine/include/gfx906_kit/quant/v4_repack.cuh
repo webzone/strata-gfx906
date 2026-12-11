@@ -70,8 +70,8 @@ inline bool unpack_host(const V4Layout& L, const uint8_t* src, uint8_t* dst) {
 #if defined(__HIPCC__) || defined(__HIP_PLATFORM_AMD__)
 
 // GPU lossless pack kernel: 1 wave64 block per (row_group, superblock, matrix).
-__global__ void __launch_bounds__(64) k_v4_pack_gpu(V4Layout L, const uint8_t* __restrict__ src,
-                                                    uint8_t* __restrict__ dst) {
+static __global__ void __launch_bounds__(64) k_v4_pack_gpu(V4Layout L, const uint8_t* __restrict__ src,
+                                                           uint8_t* __restrict__ dst) {
     const int64_t rg = static_cast<int64_t>(blockIdx.x);
     const int64_t sb = static_cast<int64_t>(blockIdx.y);
     const int64_t m = static_cast<int64_t>(blockIdx.z);
@@ -130,8 +130,8 @@ __global__ void __launch_bounds__(64) k_v4_pack_gpu(V4Layout L, const uint8_t* _
 }
 
 // GPU lossless unpack kernel: inverse of k_v4_pack_gpu.
-__global__ void __launch_bounds__(64) k_v4_unpack_gpu(V4Layout L, const uint8_t* __restrict__ src,
-                                                      uint8_t* __restrict__ dst) {
+static __global__ void __launch_bounds__(64) k_v4_unpack_gpu(V4Layout L, const uint8_t* __restrict__ src,
+                                                             uint8_t* __restrict__ dst) {
     const int64_t rg = static_cast<int64_t>(blockIdx.x);
     const int64_t sb = static_cast<int64_t>(blockIdx.y);
     const int64_t m = static_cast<int64_t>(blockIdx.z);

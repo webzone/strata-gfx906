@@ -1,5 +1,5 @@
 {
-  "commit": "9d0d8ababab2d144416e50793f15385fe2d23596",
+  "commit": "be6487b04cebdde4b71a0057e53c97f04462f790",
   "dirty": false,
   "files": {
     "LICENSE": "4475617992570d9296377d68ec36762a0b37e607553f6f88dcb72b7075e7afe5",
@@ -16,17 +16,17 @@
     "gfx906_primitives.h": "3346e26afb1926d183682166571664aa2d88316da545de6664a61fa4aa9a6fda",
     "gfx906_rocblas.hpp": "8c4c11f763772a02096759106a4bdcb0cea8b201d574ea1e0073fbc1cdc1f23d",
     "gfx906_v4.cuh": "c5a999c47c37858e5241362671128dc83093d88614abe661b47bb8efcf46ad9b",
-    "quant/gguf_blocks.h": "1ebc86a5f203df94c0ea6b15ecd4a02b4f892836a96a7eeb12ac2d9926503609",
+    "quant/gguf_blocks.h": "0f1861703eb4bc2a81a49748e417833e25165342a8385fad12b4dada93cea3de",
     "quant/gguf_dot.cuh": "37f917df85c410c596d1e2a0abb505b495b0b9448592baf0b3bdb4e485ded0d6",
-    "quant/gguf_gemm_q8v.cuh": "0b3656ce68012210356487299f7d7dadbb9201baaec98bc15796b205e5f69281",
-    "quant/gguf_q8_fast.cuh": "769f63fba9a2c1125ff07bfe425e715fc4762036e5809490ec2e7bfe793c1137",
+    "quant/gguf_gemm_q8v.cuh": "a1bde713d10c608078deed2d2425a74c7aaf4eb06722a1d4dd48f67e89760c6e",
+    "quant/gguf_q8_fast.cuh": "0613eed54bbee99e1aee58b558e6918b1c5c839c79046c19604e2b9c007c1735",
     "quant/v4_layout.h": "a4dfa606ab4b452c4f77e98a256b6f0b70700d396a36a87ae01aa139f11fc37d",
-    "quant/v4_mmvq.cuh": "9ffa2c16537b91411634a0969ab53d5f69aacf0b4008581dcb4db74a21430bb9",
-    "quant/v4_repack.cuh": "3629fd899781976634e5e917af33f009d8163ae50e8da1912e5d6825a44a9f0c",
-    "version.h": "6ed2b65c4c9452a225c353711ca4be5606118d0ab932a92787eab93171fa97eb"
+    "quant/v4_mmvq.cuh": "57fc3e677a8980892b467e61ba6167f7719bcad9161ef5264560c4c7bd015fe1",
+    "quant/v4_repack.cuh": "7434501ff108e4eaf08f2caa682b2f25da1b853f19e0aa855c3426c90e426ad5",
+    "version.h": "19b140420ee49e3aeebca1342c8be92e95aff29561b1d39f3ee661f275551a37"
   },
   "schema": 1,
-  "tag": "v0.3.0",
+  "tag": null,
   "upstream_repo": "gfx906-kit",
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

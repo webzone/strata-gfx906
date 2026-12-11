@@ -190,3 +190,13 @@ All engine-agnostic primitives live in `gfx906-kit v0.3.0` and arrive in `engine
 - **Cold prefill (`pp512`..`pp4096`):** `1,300 -> 1,700–1,850 tok/s` real (`cached_tokens: 0`)
 - **Cold sustained prefill (`8K`–`22.5K`):** `1,492–1,528 -> 1,750–1,950 tok/s` real (`cached_tokens: 0`, combining `Q8V` dense + `128x128` tile-8 MoE + `fdot2` QSA)
 - **Dual-MI50 aggregate (`:8081` + `:8082`):** `~3,600+ tok/s` cold prefill sum, `~350–450 tok/s` concurrent decode sum
+
+---
+
+## 6. Measured Implementation Closeout (2026-12-10 & 2026-12-11 — Canonical)
+
+- **Phase A+B (`gfx906-kit v0.3.0` / `9d0d8ab` + `strata-gfx906` `ec44ea1be`):** `8/8` Layer-1 `ctest` PASS, `65/65` + `17/17` kernels `0` spills, `19/19` `v4_gfx906_parity` PASS; live GPU 1 A/B on `GSQ-RCO-IQ3_XXS` (`B2` vs `A0`): SPSC `+11.0%`, prose `+6.0%`, cold prefill `+4.0..+7.1%`.
+- **Phase C (`gfx906-kit v0.4.0` / `be6487b` + `strata-gfx906`):** `8/8` Layer-1 `ctest` PASS, `119/119` Layer-1 + `135/135` Layer-2 kernels `0` VGPR spills / `0` scratch, `61/61` `v4_phase_c_parity` PASS + `19/19` `v4_gfx906_parity` PASS.
+  - **Recommended production config (`C1_i8_iq_down`):** `STRATA_V4_REPACK_GFX906=1 STRATA_GR_Q8_GFX906=10 STRATA_GEMM_Q8V_GFX906=1 STRATA_I8_IQ_DOWN_GFX906=1` (`+0.0 MiB` over `B2`). Moves all 40/40 IQ MoE layers off FP16 fallback onto `128x128` tile-8 int8 kernels: 80-tok TTFT `1,018.7 -> 339.5 ms` (**3.00x**), cold ~1K real prefill `486.43 -> 1,159.06 tok/s` (**+138.3% / 2.38x**), cold ~12K `1,263.15 -> 1,486.16 tok/s` (**+17.7%**), cold ~24K `1,279.95 -> 1,478.70 tok/s` (**+15.5%**), warm ~24K `189.60 -> 217.39 real` / `147,413 -> 181,921 effective` (**+23.4%**), SPSC decode `132.52 -> 141.15 tok/s` (**+6.5%**), prose decode `102.86 -> 111.34 tok/s` (**+8.2%**).
+  - **Negative ablation findings (`C2a_v4_moe` & `C2b_full`, kept opt-in OFF by default):** `STRATA_V4_REPACK_GFX906=2` (`40/40` layers in-place repacked in `430.0 ms`, `+0 B` VRAM) trailed `C1` (`135.79` SPSC, `1,441.5` 12K real) due to nontemporal (`GLC=1, SLC=1`) loads bypassing L2 in `i8_load_v4` and lower block concurrency (`8` vs `16` blocks/expert) in `v4_moe_gfx906`. `STRATA_GDN_PREFETCH_GFX906=1` split GDN recurrence + output norm into two launches, adding launch and HBM `y` overhead at `T=1..8`.
+  - **Next optimization candidates (Phase C.1, optional):** (1) cached (`GLC=0, SLC=0`) `v4` loads for `i8_load_v4` + 16-block split in `v4_moe_gfx906`; (2) isolate `C1 + STRATA_QKVZ_MERGE_GFX906=1` without `GDN_PREFETCH`; (3) fuse `gdn_out_norm` into `gdn_step_split_gfx906_kernel` so GDN stays 1 launch. Raw evidence: `docs/gfx906-results/20261211-phase-c-v4-moe/http-bench-ab.json`.

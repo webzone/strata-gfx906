@@ -6687,6 +6687,17 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                         strata::kernels::NativeExpertLayout i8_L{};
                         bool i8_l = false;
                         bool i8_few = false;   // the few-rows route: the layer's groups run on native_expert_grouped, the activations as quantize_q8_1_rows makes them
+#if defined(STRATA_HIP_GFX906)
+                        const int v4_dev = [&] {
+                            if (m.device >= 0) return m.device;
+                            int d = 0;
+                            if (cudaGetDevice(&d) != cudaSuccess) d = 0;
+                            return d;
+                        }();
+                        const bool v4_l = m.cache != nullptr && strata::kernels::v4_repack_gfx906_expert_layer(v4_dev, l);
+#else
+                        constexpr bool v4_l = false;
+#endif
                         // (a build without MMQ has no use_mmq layer: the layers the fused kernels do not take come here too, as long as the buffers below exist)
                         const bool i8_peer_ok = on_peer.empty()
                                                     ? (!m.pp || (m.pp->compact && m.pp->fr_xq != nullptr && m.pp->i8_rec != nullptr))
@@ -6702,6 +6713,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                             true) {
                             const auto& f = lay.fmt[(size_t) l];
                             i8_L = strata::kernels::native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff);
+                            if (v4_l) i8_L.v4 = true;
                             const int64_t i8_experts = (int64_t) order.size() + (int64_t) order_peer.size();
                             const int64_t i8_rows = rows_local + rows_peer;
                             const int64_t i8_groups = (i8_experts + MMQ_GROUP - 1) / MMQ_GROUP;
@@ -6710,6 +6722,23 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                             // under it (average rows per expert, over the experts that have rows) runs on the grouped kernels in the same groups, from it up on the int8
                             // kernel.  A pair the grouped kernels do not have, or a group whose scratch would not fit the layer's GU rows, keeps the floor.
                             const int i8_fr = i8_same ? strata::kernels::native_expert_i8_few_rows_limit() : 0;
+                            if (v4_l && i8_same && strata::kernels::native_expert_i8_supported(i8_L)) {
+                                // v4-repacked ExpertCache layer: must always stay on i8/v4_moe (never raw FP16 dequant).
+                                i8_l = true;
+                                const bool want_few = (i8_fr > 0 && strata::kernels::i8_fewrows_takes(i8_fr, i8_rows, i8_experts)) ||
+                                                      (i8_fr == 0 && i8_rows / i8_groups < strata::kernels::kI8MinGroupEntries);
+                                if (want_few) {
+                                    int64_t max_rows = 0;
+                                    for (size_t j = 0; j < order.size(); j += (size_t) MMQ_GROUP) {
+                                        const size_t je = std::min(order.size(), j + (size_t) MMQ_GROUP) - 1;
+                                        max_rows = std::max<int64_t>(max_rows, (int64_t) m.off[(size_t) order[je]] + m.cnt[(size_t) order[je]] - m.off[(size_t) order[j]]);
+                                    }
+                                    const size_t v4_scr = (((size_t) max_rows * (size_t) (kFF / 32) * 36u + 255u) & ~size_t(255u));
+                                    if (order_peer.empty() && (order.empty() || v4_scr <= (size_t) rows_local * (size_t) kFF2 * sizeof(float))) {
+                                        i8_few = true;
+                                    }
+                                }
+                            } else {
                             i8_l = i8_same && strata::kernels::native_expert_i8_prompt(i8_L, i8_fr > 0 ? strata::kernels::kI8MinGroupEntries : i8_rows / i8_groups);
                             if (i8_l && i8_fr > 0 && strata::kernels::i8_fewrows_takes(i8_fr, i8_rows, i8_experts)) {
                                 int64_t max_rows = 0;   // the most rows one group of the walk launches with
@@ -6730,6 +6759,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                                     i8_few = true;
                                 else
                                     i8_l = strata::kernels::native_expert_i8_prompt(i8_L, i8_rows / i8_groups);
+                            }
                             }
                             if (i8_count_on() && i8_groups > 0) {
                                 I8Count& c = i8_count();
@@ -7786,6 +7816,12 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                                 }
                             }
                             const int q = (int) (j % DQ);
+#if defined(STRATA_HIP_GFX906)
+                            if (v4_l && cslot >= 0) {
+                                std::fprintf(stderr, "strata prefill: FATAL: raw FP16 expert dequant reached on v4-repacked layer %lld\n", (long long) l);
+                                std::exit(1);
+                            }
+#endif
                             if (lay.native) {
                                 // plan v0.3 P6: a native pack's layer, dequantized by llama.cpp's own formulas
                                 const auto& f = lay.fmt[(size_t) l];
@@ -9318,6 +9354,15 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
                 if (j == 0 || ents[j - 1].e != e) {   // the expert's FP16 matrices, once (run_impl's dequant)
                     dq = (dq + 1) % DQ;
                     if (lay.native) {
+#if defined(STRATA_HIP_GFX906)
+                        if (stage_of[u] < 0 && m.cache != nullptr) {
+                            const int lm_dev = m.device >= 0 ? m.device : 0;
+                            if (strata::kernels::v4_repack_gfx906_expert_layer(lm_dev, l)) {
+                                std::fprintf(stderr, "strata prefill: FATAL: layer-major FP16 expert dequant reached on v4-repacked layer %lld\n", (long long) l);
+                                std::exit(1);
+                            }
+                        }
+#endif
                         const auto& f = lay.fmt[(size_t) l];
                         constexpr int kNvfp4 = (int) strata::quant::Type::NVFP4;
                         strata::kernels::iq_dequant_gu_f16(f.gu_type, blob_dev, blob_dev + f.up_off, f.n_ff, f.n_embd,
@@ -10301,6 +10346,7 @@ bool Prefill::run(const int64_t* tokens, int64_t n, int64_t pos0, std::string& e
 #else
     if (hand_in_ == nullptr && impl_ &&
 #endif
+        !strata::kernels::v4_repack_gfx906_any_expert_layer() &&
         strata::prefill_layer_major_resolve(lm_env_text(), lm_hip, stage_count(), strata::qwen_defaults_026())) {
         const bool by_default = !lm_env_explicit();
         for (Prefill* p = this; p != nullptr; p = p->next_) p->lm_by_default_ = by_default;

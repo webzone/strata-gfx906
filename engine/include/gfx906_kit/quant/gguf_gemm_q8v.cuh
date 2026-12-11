@@ -94,7 +94,7 @@ inline void quantize_f32_to_q8_split(const float* X_f32, int64_t T, int64_t K, i
 
 // Direct-from-v4-Q8_0 INT8 sdot4 GEMM: Y[T, N] = X[T, K] * W[N, K]^T (+ beta * Y when beta != 0).
 // Preconditions: K % 128 == 0, kc % 128 == 0, W_v4 is valid v4 Q8_0 layout with N rows and K cols.
-__global__ void __launch_bounds__(256)
+static __global__ void __launch_bounds__(256)
 __attribute__((amdgpu_waves_per_eu(2, 2)))
 k_gemm_q8v(const uint8_t* __restrict__ w_v4, std::size_t rg_bytes,
            const int8_t* __restrict__ xq, const float* __restrict__ xd,
@@ -259,7 +259,7 @@ k_gemm_q8v(const uint8_t* __restrict__ w_v4, std::size_t rg_bytes,
     }
 }
 
-__global__ void __launch_bounds__(256)
+static __global__ void __launch_bounds__(256)
 k_gemm_q8v_reduce(const float* __restrict__ part, int ks, int64_t N, int64_t T, int64_t ldy,
                   float beta, float* __restrict__ Y) {
     const int64_t idx = static_cast<int64_t>(blockIdx.x) * 256 + threadIdx.x;
