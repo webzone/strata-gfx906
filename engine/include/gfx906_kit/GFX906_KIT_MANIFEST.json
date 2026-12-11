@@ -1,12 +1,12 @@
 {
-  "commit": "be6487b04cebdde4b71a0057e53c97f04462f790",
+  "commit": "2af52111e5f9b209bf965e579e1158a8a4baba83",
   "dirty": false,
   "files": {
     "LICENSE": "4475617992570d9296377d68ec36762a0b37e607553f6f88dcb72b7075e7afe5",
     "README.md": "8c65f18c554f41c1ba154c6b676f15c91135966118048f89c84ccf37eb8ea619",
     "core/arch.h": "f881b0d01e763412442d9bd50a5f6f9f6e37759718da3e3b313ea74fd3506c68",
     "core/math_intrinsics.h": "5b73585601b4557aac08b9c09dfab69e4610b7d01e55b21c0b71147b1092ef22",
-    "core/mem_loads.h": "d9d95ef4afdd775676f93fc5d571616fcd9c6eef32a338ede570912935b8309f",
+    "core/mem_loads.h": "5bec3883dffc5f78f61422abcdd9c2c0b4b5b7a0db463f5375c3e7081be5a791",
     "core/wave32_on_64.h": "eae33b06fc5b1d06e48dcf7e2d3244d75cd1daf76b00eb5b7c35b3bfe91cac9a",
     "gemm/bf16_compat.cuh": "ab37879e335925a75a4fdf5815c162b63c548ed3dcdf9c38367c41e10eee9d7a",
     "gemm/rocblas_solution_table.hpp": "bc6f4cd251bd013c59b0230279a219f21a41c06f22e5048d36c92b69e22d333d",
@@ -19,14 +19,14 @@
     "quant/gguf_blocks.h": "0f1861703eb4bc2a81a49748e417833e25165342a8385fad12b4dada93cea3de",
     "quant/gguf_dot.cuh": "37f917df85c410c596d1e2a0abb505b495b0b9448592baf0b3bdb4e485ded0d6",
     "quant/gguf_gemm_q8v.cuh": "a1bde713d10c608078deed2d2425a74c7aaf4eb06722a1d4dd48f67e89760c6e",
-    "quant/gguf_q8_fast.cuh": "0613eed54bbee99e1aee58b558e6918b1c5c839c79046c19604e2b9c007c1735",
+    "quant/gguf_q8_fast.cuh": "53ed71046da51e98638dddd5dcc0b0bf86135e184a8a955667f188fac8976d6d",
     "quant/v4_layout.h": "a4dfa606ab4b452c4f77e98a256b6f0b70700d396a36a87ae01aa139f11fc37d",
-    "quant/v4_mmvq.cuh": "57fc3e677a8980892b467e61ba6167f7719bcad9161ef5264560c4c7bd015fe1",
+    "quant/v4_mmvq.cuh": "bcf0395de2b7cc78627478bd24c723a2d493ecef60fc1b4b4555d16b4eabb53e",
     "quant/v4_repack.cuh": "7434501ff108e4eaf08f2caa682b2f25da1b853f19e0aa855c3426c90e426ad5",
-    "version.h": "19b140420ee49e3aeebca1342c8be92e95aff29561b1d39f3ee661f275551a37"
+    "version.h": "73b322a7a0e840ce06a7a2cd533a0e62e96ec81a035ce6a3ad89afe796dc4df6"
   },
   "schema": 1,
   "tag": null,
   "upstream_repo": "gfx906-kit",
-  "version": "0.4.0"
+  "version": "0.4.1"
 }

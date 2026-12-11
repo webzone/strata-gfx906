@@ -72,7 +72,8 @@ __device__ __forceinline__ void v4_subblock_acc(const uint32_t (&q)[8], int m0, 
 }
 
 // Hoisted block-scale dot product for one 256-value GGUF IQ block `bi` (types 16, 17, 18, 21, 22, 29).
-// Loads per-block scale/qh metadata once per 256 values (8x fewer loads) and streams sub-blocks ib=0..7 with unroll 1.
+// Uses L1/L2-cached v4 loads (`load_word_cached`) and carries boundary words across sub-blocks ib=0..7 so
+// every 16 B lane quad stays hot in L1 (1.0x HBM traffic) and each sequential word issues exactly 1 load.
 template <int T, int NC>
 __device__ __forceinline__ void v4_iq_block_dot(const uint8_t* mat_base, size_t rg_bytes, int rg, int lane, int bi,
                                                 const gfx906::ConstScalarPtr<int> (&yt)[NC],
@@ -86,58 +87,98 @@ __device__ __forceinline__ void v4_iq_block_dot(const uint8_t* mat_base, size_t 
     const uint8_t* const sbp = mat_base + static_cast<size_t>(rg) * rg_bytes +
                                static_cast<size_t>(v4_sb) * static_cast<size_t>(W * 256);
 
+    const bool unal = ((bo + 2) & 3) != 0;
     uint32_t h_d16 = 0, h_a = 0, h_b = 0, h_c = 0, h_d = 0;
-    if constexpr (T == 16 || T == 18) {
-        h_d16 = gfx906::v4::v4_rd16<W>(sbp, bo, lane);
-    } else if constexpr (T == 17) {
-        h_d16 = gfx906::v4::v4_rd16<W>(sbp, bo, lane);
+    uint32_t qp0 = 0, qp1 = 0, sp = 0;
+    if constexpr (T == 16 || T == 17 || T == 18 || T == 21 || T == 22) {
+        const uint32_t w_bo = gfx906::v4::load_word_cached<W>(sbp, bo >> 2, lane);
+        h_d16 = unal ? (w_bo & 0xFFFFu) : (w_bo >> 16);
+        qp0 = w_bo;
+    }
+    if constexpr (T == 17) {
         h_a = gfx906::v4::v4_rd32<W>(sbp, bo + 66, lane);
         h_b = gfx906::v4::v4_rd32<W>(sbp, bo + 70, lane);
+    } else if constexpr (T == 18) {
+        if (unal) sp = gfx906::v4::load_word_cached<W>(sbp, (bo + 66) >> 2, lane);
     } else if constexpr (T == 21) {
-        h_d16 = gfx906::v4::v4_rd16<W>(sbp, bo, lane);
         h_a = gfx906::v4::v4_rd32<W>(sbp, bo + 66, lane);
         h_b = gfx906::v4::v4_rd32<W>(sbp, bo + 70, lane);
         h_c = gfx906::v4::v4_rd32<W>(sbp, bo + 106, lane);
+        if (unal) sp = gfx906::v4::load_word_cached<W>(sbp, (bo + 74) >> 2, lane);
     } else if constexpr (T == 22) {
-        h_d16 = gfx906::v4::v4_rd16<W>(sbp, bo, lane);
         h_a = gfx906::v4::v4_rd32<W>(sbp, bo + 66, lane);
         h_b = gfx906::v4::v4_rd32<W>(sbp, bo + 70, lane);
         h_c = gfx906::v4::v4_rd32<W>(sbp, bo + 74, lane);
         h_d = gfx906::v4::v4_rd32<W>(sbp, bo + 78, lane);
+        if (unal) qp1 = gfx906::v4::load_word_cached<W>(sbp, (bo + 34) >> 2, lane);
     } else if constexpr (T == 29) {
-        h_a = gfx906::v4::v4_rd32<W>(sbp, 48, lane);
-        h_b = gfx906::v4::v4_rd32<W>(sbp, 52, lane);
+        h_a = gfx906::v4::load_word_cached<14>(sbp, 12, lane);
+        h_b = gfx906::v4::load_word_cached<14>(sbp, 13, lane);
     }
 
 #pragma unroll 1
     for (int ib = 0; ib < 8; ++ib) {
         uint32_t r[I8NR<T>];
-        if constexpr (T == 16) {
-            i8_v4_ld32_span<W, 2>(sbp, bo + 2 + 8 * ib, lane, &r[0]);
-            r[2] = h_d16;
-        } else if constexpr (T == 17) {
-            i8_v4_ld32_span<W, 2>(sbp, bo + 2 + 8 * ib, lane, &r[0]);
-            r[2] = h_d16;
-            r[3] = (((ib < 4) ? h_a : h_b) >> (8 * (ib & 3))) & 0xFFu;
-        } else if constexpr (T == 18) {
-            i8_v4_ld32_span<W, 2>(sbp, bo + 2 + 8 * ib, lane, &r[0]);
-            r[2] = gfx906::v4::v4_rd32<W>(sbp, bo + 66 + 4 * ib, lane);
-            r[3] = h_d16;
-        } else if constexpr (T == 21) {
-            i8_v4_ld32_span<W, 2>(sbp, bo + 2 + 8 * ib, lane, &r[0]);
-            r[2] = gfx906::v4::v4_rd32<W>(sbp, bo + 74 + 4 * ib, lane);
-            r[3] = h_d16;
-            r[4] = (((ib < 4) ? h_a : h_b) >> (8 * (ib & 3))) & 0xFFu;
-            r[5] = (h_c >> (8 * (ib >> 1))) & 0xFFu;
+        if constexpr (T == 16 || T == 17 || T == 18 || T == 21) {
+            const int qw = ((bo + 2) >> 2) + 2 * ib;
+            if (unal) {
+                const uint32_t c0 = gfx906::v4::load_word_cached<W>(sbp, qw + 1, lane);
+                const uint32_t c1 = gfx906::v4::load_word_cached<W>(sbp, qw + 2, lane);
+                r[0] = gfx906::alignbyte(c0, qp0, 2u);
+                r[1] = gfx906::alignbyte(c1, c0, 2u);
+                qp0 = c1;
+            } else {
+                r[0] = gfx906::v4::load_word_cached<W>(sbp, qw, lane);
+                r[1] = gfx906::v4::load_word_cached<W>(sbp, qw + 1, lane);
+            }
+            if constexpr (T == 16) {
+                r[2] = h_d16;
+            } else if constexpr (T == 17) {
+                r[2] = h_d16;
+                r[3] = (((ib < 4) ? h_a : h_b) >> (8 * (ib & 3))) & 0xFFu;
+            } else if constexpr (T == 18) {
+                const int sw = ((bo + 66) >> 2) + ib;
+                if (unal) {
+                    const uint32_t cs = gfx906::v4::load_word_cached<W>(sbp, sw + 1, lane);
+                    r[2] = gfx906::alignbyte(cs, sp, 2u);
+                    sp = cs;
+                } else {
+                    r[2] = gfx906::v4::load_word_cached<W>(sbp, sw, lane);
+                }
+                r[3] = h_d16;
+            } else {  // T == 21
+                const int sw = ((bo + 74) >> 2) + ib;
+                if (unal) {
+                    const uint32_t cs = gfx906::v4::load_word_cached<W>(sbp, sw + 1, lane);
+                    r[2] = gfx906::alignbyte(cs, sp, 2u);
+                    sp = cs;
+                } else {
+                    r[2] = gfx906::v4::load_word_cached<W>(sbp, sw, lane);
+                }
+                r[3] = h_d16;
+                r[4] = (((ib < 4) ? h_a : h_b) >> (8 * (ib & 3))) & 0xFFu;
+                r[5] = (h_c >> (8 * (ib >> 1))) & 0xFFu;
+            }
         } else if constexpr (T == 22) {
-            r[0] = gfx906::v4::v4_rd32<W>(sbp, bo + 2 + 4 * ib, lane);
-            r[1] = gfx906::v4::v4_rd32<W>(sbp, bo + 34 + 4 * ib, lane);
+            const int qw0 = ((bo + 2) >> 2) + ib;
+            const int qw1 = ((bo + 34) >> 2) + ib;
+            if (unal) {
+                const uint32_t c0 = gfx906::v4::load_word_cached<W>(sbp, qw0 + 1, lane);
+                const uint32_t c1 = gfx906::v4::load_word_cached<W>(sbp, qw1 + 1, lane);
+                r[0] = gfx906::alignbyte(c0, qp0, 2u);
+                r[1] = gfx906::alignbyte(c1, qp1, 2u);
+                qp0 = c0;
+                qp1 = c1;
+            } else {
+                r[0] = gfx906::v4::load_word_cached<W>(sbp, qw0, lane);
+                r[1] = gfx906::v4::load_word_cached<W>(sbp, qw1, lane);
+            }
             r[2] = h_d16;
             r[3] = (((ib < 4) ? h_a : h_b) >> (8 * (ib & 3))) & 0xFFu;
             r[4] = (((ib < 4) ? h_c : h_d) >> (8 * (ib & 3))) & 0xFFu;
         } else if constexpr (T == 29) {
-            r[0] = gfx906::v4::v4_rd32<W>(sbp, 4 * ib, lane);
-            r[1] = gfx906::v4::v4_rd16<W>(sbp, 32 + 2 * ib, lane);
+            r[0] = gfx906::v4::load_word_cached<14>(sbp, ib, lane);
+            r[1] = gfx906::v4::v4_rd16<14>(sbp, 32 + 2 * ib, lane);
             r[2] = h_a;
             r[3] = h_b;
         }
@@ -184,7 +225,7 @@ __device__ __forceinline__ void v4_mat_dot_indirect(const uint8_t* mat_base, siz
                                                     int wave, const gfx906::ConstScalarPtr<int> (&yt)[NC],
                                                     const uint32_t* s_grid, const uint2* s_sg, const uint32_t (&kv)[4],
                                                     float (&acc)[NC]) {
-    if constexpr (has_kit_sb_dot(T) && NC == 1) {
+    if constexpr (has_kit_sb_dot(T)) {
         constexpr int BE = gfx906::gguf::block_elems(T);
         constexpr int BB = gfx906::gguf::block_bytes(T);
         constexpr int G = gfx906::v4::superblock_g(BB);
@@ -194,7 +235,7 @@ __device__ __forceinline__ void v4_mat_dot_indirect(const uint8_t* mat_base, siz
         const uint8_t* const rg_ptr = mat_base + static_cast<size_t>(rg) * rg_bytes;
         for (int sb = wave; sb < nsb; sb += NW) {
             const uint8_t* const sbp = rg_ptr + static_cast<size_t>(sb) * static_cast<size_t>(W * 256);
-            gfx906::v4::detail::sb_dot_dispatch<T, 1>(sbp, lane, yt[0] + sb * SB_Q8 * 9, 0, acc);
+            gfx906::v4::detail::sb_dot_dispatch_indirect<T, NC>(sbp, lane, yt, sb * SB_Q8 * 9, acc);
         }
     } else if constexpr (is_iq_hoist_type(T)) {
         const int nb = K / 256;
@@ -205,21 +246,6 @@ __device__ __forceinline__ void v4_mat_dot_indirect(const uint8_t* mat_base, siz
         const int nsb = K / 128;
         for (int sb = wave; sb < nsb; sb += NW) {
             v4_q2_0_sb_dot<NC>(mat_base, rg_bytes, rg, lane, sb, yt, acc);
-        }
-    } else {
-        // K-quants (12, 13, 14), Q8_0 (8), IQ4_NL (20), IQ4_XS (23) with NC > 1 and indirect token offsets.
-        const int n_sb32 = K / 32;
-        const int row = rg * 64 + lane;
-#pragma unroll 1
-        for (int sb32 = wave; sb32 < n_sb32; sb32 += NW) {
-            uint32_t r[I8NR<T>], w[I8NW<T>], q[8];
-            int m0, m1;
-            float base, minv = 0.0f;
-            i8_load_v4<T>(mat_base, rg_bytes, row, sb32, r);
-            const int ib = (i8_block_vals(T) == 256) ? (sb32 & 7) : 0;
-            i8_pack<T>(r, ib, w);
-            i8_convert<T>(w, s_grid, s_sg, kv, q, m0, m1, base, ib, &minv);
-            v4_subblock_acc<T, NC>(q, m0, m1, base, minv, yt, sb32 * 9, acc);
         }
     }
 }
@@ -278,6 +304,8 @@ __device__ __forceinline__ void v4_load_tables(int tid, uint32_t* s_grid, uint2*
 }
 
 // ---- Kernel 1: Fused Gate + Up + SwiGLU + Q8_1 quantization (4 wave64s = 256 threads per 64-row group) ----
+// Waves 0..1 compute gate and waves 2..3 compute up concurrently (halving accumulator VGPRs, I-cache size, and
+// LDS reduction footprint while sharing SMEM activations), then waves 0..NC-1 quantize tokens in parallel.
 template <int T>
 __global__ void __launch_bounds__(256, 2)
 v4_moe_gu_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __restrict__ grp_start,
@@ -293,11 +321,13 @@ v4_moe_gu_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* 
     constexpr int kSgW = i8_sign_type(T) ? 256 : 1;
     __shared__ uint32_t s_grid[kGridW];
     __shared__ uint2 s_sg[kSgW];
-    __shared__ float s_red[3][2 * kMaxChunk][64];
+    __shared__ float s_red[4][kMaxChunk][64];
 
     const int tid = static_cast<int>(threadIdx.x);
     const int lane = tid & 63;
     const int wave = tid >> 6;
+    const int is_up = wave >> 1;
+    const int sub_wave = wave & 1;
     const int rg = static_cast<int>(blockIdx.x);
     const int K = static_cast<int>(L.n_embd);
     const int xb = K / 32;
@@ -309,8 +339,7 @@ v4_moe_gu_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* 
     if constexpr (is_iq_hoist_type(T) || i8_sign_type(T)) __syncthreads();
 
     const uint8_t* const blob = gfx906::uniform_ptr(reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(grp_ptr[g])));
-    const uint8_t* const gate_p = blob;
-    const uint8_t* const up_p = blob + L.up_off;
+    const uint8_t* const mat_p = is_up ? (blob + L.up_off) : blob;
 
     for (int e0 = e_lo; e0 < e_hi; e0 += kMaxChunk) {
         const int cn = min(kMaxChunk, e_hi - e0);
@@ -322,39 +351,31 @@ v4_moe_gu_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* 
                 const int tok = readfirst_i32(ent_tok[e0 + t]);
                 yt[t] = gfx906::as_const_scalar_ptr<int>(xq + static_cast<size_t>(tok) * xb);
             }
-            float ag[NC], au[NC];
+            float acc[NC];
 #pragma unroll
-            for (int t = 0; t < NC; ++t) { ag[t] = 0.0f; au[t] = 0.0f; }
+            for (int t = 0; t < NC; ++t) acc[t] = 0.0f;
 
-            v4_mat_dot_indirect<T, 4, NC>(gate_p, rg_bytes, K, rg, lane, wave, yt, s_grid, s_sg, kv, ag);
-            v4_mat_dot_indirect<T, 4, NC>(up_p, rg_bytes, K, rg, lane, wave, yt, s_grid, s_sg, kv, au);
+            v4_mat_dot_indirect<T, 2, NC>(mat_p, rg_bytes, K, rg, lane, sub_wave, yt, s_grid, s_sg, kv, acc);
 
-            if (wave > 0) {
 #pragma unroll
-                for (int t = 0; t < NC; ++t) {
-                    s_red[wave - 1][t][lane] = ag[t];
-                    s_red[wave - 1][kMaxChunk + t][lane] = au[t];
-                }
-            }
+            for (int t = 0; t < NC; ++t) s_red[wave][t][lane] = acc[t];
             __syncthreads();
-            if (wave == 0) {
+            if (wave < NC) {
+                const int t = wave;
+                const float gv = s_red[0][t][lane] + s_red[1][t][lane];
+                const float uv = s_red[2][t][lane] + s_red[3][t][lane];
+                const float xi = (gv / (1.0f + __expf(-gv))) * uv;
+                float amax = fabsf(xi), sum = xi;
 #pragma unroll
-                for (int t = 0; t < NC; ++t) {
-                    const float gv = ag[t] + s_red[0][t][lane] + s_red[1][t][lane] + s_red[2][t][lane];
-                    const float uv = au[t] + s_red[0][kMaxChunk + t][lane] + s_red[1][kMaxChunk + t][lane] + s_red[2][kMaxChunk + t][lane];
-                    const float xi = (gv / (1.0f + __expf(-gv))) * uv;
-                    float amax = fabsf(xi), sum = xi;
-#pragma unroll
-                    for (int o = 16; o > 0; o >>= 1) {
-                        amax = fmaxf(amax, __shfl_xor(amax, o, 32));
-                        sum += __shfl_xor(sum, o, 32);
-                    }
-                    const float d = q8_1_finite(amax / 127.0f);
-                    const int8_t qi = q8_1_quant(xi, d, amax);
-                    block_q8_1* dst_b = hq + static_cast<size_t>(e0 + t) * hb + (2 * rg + (lane >> 5));
-                    dst_b->qs[lane & 31] = qi;
-                    if ((lane & 31) == 0) dst_b->ds = q8_1_ds(d, sum);
+                for (int o = 16; o > 0; o >>= 1) {
+                    amax = fmaxf(amax, __shfl_xor(amax, o, 32));
+                    sum += __shfl_xor(sum, o, 32);
                 }
+                const float d = q8_1_finite(amax / 127.0f);
+                const int8_t qi = q8_1_quant(xi, d, amax);
+                block_q8_1* dst_b = hq + static_cast<size_t>(e0 + t) * hb + (2 * rg + (lane >> 5));
+                dst_b->qs[lane & 31] = qi;
+                if ((lane & 31) == 0) dst_b->ds = q8_1_ds(d, sum);
             }
             if (e0 + kMaxChunk < e_hi) __syncthreads();
         };
@@ -368,8 +389,9 @@ v4_moe_gu_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* 
 }
 
 // ---- Kernel 2: Coalesced wave64 Down projection (NW in {1, 2, 4} wave64s per 64-row group) ----
+// Target 2 waves/SIMD (128 VGPR cap, 8 waves/CU) across all NW values with 0 VGPR spills.
 template <int T, int NW>
-__global__ void __launch_bounds__(NW * 64, 1)
+__global__ void __launch_bounds__(NW * 64, 2)
 v4_moe_down_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __restrict__ grp_start,
                    const int32_t* __restrict__ n_groups, const int32_t* __restrict__ ent_dst,
                    const block_q8_1* __restrict__ hq, NativeExpertLayout L, float* __restrict__ out) {

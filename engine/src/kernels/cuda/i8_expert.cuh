@@ -241,18 +241,18 @@ __device__ __forceinline__ void i8_load(I8P blob, const I8Off& of, int st, uint3
     }
 }
 #if defined(STRATA_HIP_GFX906)
-// Coalesced wave64 reader for N consecutive 32-bit words starting at byte offset B inside a full v4 superblock (W dwords).
+// Coalesced wave64 L1/L2-cached reader for N consecutive 32-bit words starting at byte offset B inside a full v4 superblock (W dwords).
 template <int W, int N>
 __device__ __forceinline__ void i8_v4_ld32_span(const uint8_t* sb, int B, int lane, uint32_t* out) {
     const int w0 = B >> 2;
     if ((B & 3) == 0) {
 #pragma unroll
-        for (int k = 0; k < N; ++k) out[k] = gfx906::v4::load_word<W>(sb, w0 + k, lane);
+        for (int k = 0; k < N; ++k) out[k] = gfx906::v4::load_word_cached<W>(sb, w0 + k, lane);
     } else {
-        uint32_t prev = gfx906::v4::load_word<W>(sb, w0, lane);
+        uint32_t prev = gfx906::v4::load_word_cached<W>(sb, w0, lane);
 #pragma unroll
         for (int k = 0; k < N; ++k) {
-            const uint32_t cur = gfx906::v4::load_word<W>(sb, w0 + 1 + k, lane);
+            const uint32_t cur = gfx906::v4::load_word_cached<W>(sb, w0 + 1 + k, lane);
             out[k] = gfx906::alignbyte(cur, prev, (unsigned) (B & 3));
             prev = cur;
         }

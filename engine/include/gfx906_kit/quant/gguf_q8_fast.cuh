@@ -31,7 +31,14 @@ static __device__ __forceinline__ u32x4 load_quad(const uint8_t* sb, int q, int 
     return nontemporal_load_u32x4(sb + static_cast<std::size_t>(q) * 1024u + static_cast<std::size_t>(lane) * 16u);
 }
 
-// Load a single word `w_idx` of a full v4 superblock (W total words) for `lane`.
+// Load quad `q` (4 dwords = 16 B) of a full v4 superblock for `lane` via L1/L2-cached global load.
+static __device__ __forceinline__ u32x4 load_quad_cached(const uint8_t* sb, int q, int lane) {
+    return global_load_u32x4(sb + static_cast<std::size_t>(q) * 1024u + static_cast<std::size_t>(lane) * 16u);
+}
+
+// Load a single word `w_idx` of a full v4 superblock (W total words) for `lane` via nontemporal global load.
+// Use only for isolated tail words outside quads; inside a 4-word quad, prefer `load_word_cached` to keep
+// sibling words in L1 instead of discarding 75% of every 64 B HBM cache line.
 template <int W>
 static __device__ __forceinline__ uint32_t load_word(const uint8_t* sb, int w_idx, int lane) {
     constexpr int Q = W >> 2;
@@ -44,6 +51,23 @@ static __device__ __forceinline__ uint32_t load_word(const uint8_t* sb, int w_id
     return nontemporal_load_u32(sb + static_cast<std::size_t>(Q) * 1024u +
                                 static_cast<std::size_t>(w_idx - (Q << 2)) * 256u +
                                 static_cast<std::size_t>(lane) * 4u);
+}
+
+// Load a single word `w_idx` of a full v4 superblock (W total words) for `lane` via L1/L2-cached global load.
+// Preserves all 4 dwords of each lane's 16 B quad in L1 across sub-blocks and retains expert weights in L2
+// across tiles in multi-token prefill/decode.
+template <int W>
+static __device__ __forceinline__ uint32_t load_word_cached(const uint8_t* sb, int w_idx, int lane) {
+    constexpr int Q = W >> 2;
+    if (w_idx < (Q << 2)) {
+        const int q = w_idx >> 2;
+        const int c = w_idx & 3;
+        return global_load_u32(sb + static_cast<std::size_t>(q) * 1024u +
+                               static_cast<std::size_t>(lane) * 16u + static_cast<std::size_t>(c) * 4u);
+    }
+    return global_load_u32(sb + static_cast<std::size_t>(Q) * 1024u +
+                           static_cast<std::size_t>(w_idx - (Q << 2)) * 256u +
+                           static_cast<std::size_t>(lane) * 4u);
 }
 
 // Load all W dwords of one full v4 superblock for `lane` using 1 KiB wave64 dwordx4 + 256 B dword loads.
@@ -83,9 +107,10 @@ static __device__ __forceinline__ uint32_t rd16(const uint32_t (&w)[W], int B) {
 }
 
 // Coalesced wave64 byte-offset readers directly from a full v4 superblock (W dwords, 64 rows interleaved by lane).
+// Uses L1/L2-cached global loads (`load_word_cached`) so the 4 sibling dwords in each 16 B lane quad stay hot in L1.
 template <int W>
 static __device__ __forceinline__ uint32_t v4_rd8(const uint8_t* sb, int B, int lane) {
-    return (load_word<W>(sb, B >> 2, lane) >> (8 * (B & 3))) & 0xFFu;
+    return (load_word_cached<W>(sb, B >> 2, lane) >> (8 * (B & 3))) & 0xFFu;
 }
 
 template <int W>
@@ -93,14 +118,14 @@ static __device__ __forceinline__ uint32_t v4_rd16(const uint8_t* sb, int B, int
     if ((B & 3) == 3) {
         return v4_rd8<W>(sb, B, lane) | (v4_rd8<W>(sb, B + 1, lane) << 8);
     }
-    return (load_word<W>(sb, B >> 2, lane) >> (8 * (B & 3))) & 0xFFFFu;
+    return (load_word_cached<W>(sb, B >> 2, lane) >> (8 * (B & 3))) & 0xFFFFu;
 }
 
 template <int W>
 static __device__ __forceinline__ uint32_t v4_rd32(const uint8_t* sb, int B, int lane) {
-    const uint32_t w0 = load_word<W>(sb, B >> 2, lane);
+    const uint32_t w0 = load_word_cached<W>(sb, B >> 2, lane);
     if ((B & 3) == 0) return w0;
-    const uint32_t w1 = load_word<W>(sb, (B >> 2) + 1, lane);
+    const uint32_t w1 = load_word_cached<W>(sb, (B >> 2) + 1, lane);
     return alignbyte(w1, w0, static_cast<unsigned int>(B & 3));
 }
 

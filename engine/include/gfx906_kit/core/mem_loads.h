@@ -47,6 +47,19 @@ static __device__ __forceinline__ uint32_t nontemporal_load_u32(const void* ptr)
     return __builtin_nontemporal_load(as_global_ptr<uint32_t>(ptr));
 }
 
+static __device__ __forceinline__ float nontemporal_load_f32(const void* ptr) {
+    return __builtin_nontemporal_load(as_global_ptr<float>(ptr));
+}
+
+// Cached global loads via explicit address_space(1) (GLC=0, SLC=0; retains L1/L2 reuse without flat lgkmcnt).
+static __device__ __forceinline__ u32x4 global_load_u32x4(const void* ptr) {
+    return *as_global_ptr<u32x4>(ptr);
+}
+
+static __device__ __forceinline__ uint32_t global_load_u32(const void* ptr) {
+    return *as_global_ptr<uint32_t>(ptr);
+}
+
 // Hoist a wave-uniform pointer into SGPRs via readfirstlane so LLVM emits SADDR scalar-base global loads.
 template <typename T>
 static __device__ __forceinline__ const T* uniform_ptr(const T* p) {
