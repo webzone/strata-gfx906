@@ -82,6 +82,7 @@
 #include <hip/hip_fp16.h>
 #if defined(STRATA_HIP_GFX906)
 #include "gfx906_kit/gfx906_gemm_epilogue.cuh"
+#include "strata/kernels/v4_registry_gfx906.hpp"
 #endif
 #endif
 
@@ -1762,6 +1763,13 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
 #if defined(STRATA_PREFILL_MMQ) && defined(__HIPCC__)
     if (beta == 0.0f && (ldx == 0 || ldx == K) && native_mmq(X, ggml_type, W_blocks, Y, T, N, K, ldy)) return;
 #endif
+#if defined(STRATA_HIP_GFX906)
+    if (ggml_type == 8 && (ldx == 0 || ldx == K) &&
+        strata::kernels::v4_repack_gfx906_gemm_q8v_f16(X, ldx, W_blocks, Y, T, N, K, ldy, beta,
+                                                       workspace_, ws_bytes_, stream_)) {
+        return;
+    }
+#endif
 #if !defined(__HIPCC__)
     if (ggml_type == 40 && (ldx == 0 || ldx == K) &&
         strata::prefill::dense_fp4_tc::gemm_f16_nvfp4(X, W_blocks, Y, T, N, K, ldy, beta, stream_)) {
@@ -1901,6 +1909,23 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
     }
     strata::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, scratch_, stream_);
     f16_impl(X, scratch_, Y, T, N, K, ldy, beta, true);
+}
+
+bool Gemm::bf16_q8v_gfx906(const uint16_t* X_16, int64_t ldx, const void* W_q8_key, float* Y,
+                           int64_t T, int64_t N, int64_t K, int64_t ldy, float beta, bool x_is_f16) {
+#if defined(STRATA_HIP_GFX906)
+    const bool use_f16 = x_is_f16 || f16_io_;
+    if (use_f16) {
+        return strata::kernels::v4_repack_gfx906_gemm_q8v_f16(X_16, ldx, W_q8_key, Y, T, N, K, ldy, beta,
+                                                               workspace_, ws_bytes_, stream_);
+    }
+    return strata::kernels::v4_repack_gfx906_gemm_q8v_bf16(X_16, ldx, W_q8_key, Y, T, N, K, ldy, beta,
+                                                            workspace_, ws_bytes_, stream_);
+#else
+    (void) X_16; (void) ldx; (void) W_q8_key; (void) Y;
+    (void) T; (void) N; (void) K; (void) ldy; (void) beta; (void) x_is_f16;
+    return false;
+#endif
 }
 
 }  // namespace strata::prefill

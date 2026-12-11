@@ -4,6 +4,7 @@
 #include "strata/artifact/gguf_reader.hpp"
 #include "strata/kernels/iq_kernels.hpp"
 #include "strata/kernels/native_mmvq.hpp"
+#include "strata/kernels/v4_registry_gfx906.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 #include "strata/kernels/vhead_bitplane.hpp"
 #include "strata/platform/memory.hpp"
@@ -66,6 +67,8 @@ void NativeHead::unload() {
         if (max_val1_) cudaFree(max_val1_);
         if (max_idx1_) cudaFree(max_idx1_);
         if (nf1_) cudaFree(nf1_);
+        if (weights_) strata::kernels::v4_repack_gfx906_unregister(weights_);
+        if (v4_head_) cudaFree(v4_head_);
         if (weights_) strata::kernels::native_q6_k_unpack(weights_);
         if (weights_) strata::kernels::native_q8_0_sm60_release(weights_);
         if (scratch_) cudaFree(scratch_);
@@ -73,6 +76,8 @@ void NativeHead::unload() {
         else if (weights_) cudaFree(weights_);
         (void) cudaGetLastError();
     } else {
+        if (weights_) strata::kernels::v4_repack_gfx906_unregister(weights_);
+        if (v4_head_) cudaFree(v4_head_);
         if (weights_) strata::kernels::native_q6_k_unpack(weights_);
         if (weights_) strata::kernels::native_q8_0_sm60_release(weights_);
         if (scratch_) cudaFree(scratch_);
@@ -81,6 +86,7 @@ void NativeHead::unload() {
     }
     scratch_ = nullptr;
     weights_ = nullptr;
+    v4_head_ = nullptr;
     host_ = nullptr;
     peer_device_ = -1;
     split_rows0_ = split_rows1_ = max_split_t_ = 0;
@@ -263,6 +269,27 @@ bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int6
             strata::kernels::native_q6_k_pack(weights_, n_in_, n_out_, "output head");
         if (type_ == 8)   // STRATA_Q8_SM60=1 (a no-op otherwise); the MTP draft head reads the same matrix
             strata::kernels::native_q8_0_sm60_pack(weights_, n_in_, n_out_, "output head");
+        if (host_ == nullptr && strata::kernels::v4_repack_gfx906_enabled() &&
+            strata::kernels::v4_repack_gfx906_supported(type_)) {
+            const std::size_t v4b = strata::kernels::v4_repack_gfx906_bytes(type_, n_in_, n_out_);
+            size_t free_b = 0, total_b = 0;
+            // Require >= 1 GiB free after shadow copy so expert cache and KV room stay protected.
+            if (v4b > 0 && cudaMemGetInfo(&free_b, &total_b) == cudaSuccess &&
+                free_b > v4b + (1024ull << 20) && cudaMalloc(&v4_head_, v4b) == cudaSuccess) {
+                if (strata::kernels::v4_repack_gfx906_pack_gpu(type_, weights_, v4_head_, n_in_, n_out_, nullptr) &&
+                    cudaDeviceSynchronize() == cudaSuccess) {
+                    strata::kernels::v4_repack_gfx906_register(weights_, v4_head_, type_, n_in_, n_out_, false);
+                    std::fprintf(stderr, "native head: STRATA_V4_REPACK_GFX906 shadow v4 output.weight (%s, +%.1f MiB VRAM)\n",
+                                 strata::gguf_type_name((uint32_t) type_), (double) v4b / 1048576.0);
+                } else {
+                    cudaFree(v4_head_);
+                    v4_head_ = nullptr;
+                    (void) cudaGetLastError();
+                }
+            } else {
+                (void) cudaGetLastError();
+            }
+        }
         if (host_ == nullptr && (type_ == 8 || type_ == 14) && strata::kernels::vhead_bitplane_enabled() &&
             !(type_ == 14 && strata::kernels::native_q6_k_packed_enabled())) {
             size_t free_b = 0, total_b = 0;

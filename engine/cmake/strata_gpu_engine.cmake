@@ -112,6 +112,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
       src/kernels/hip/hip_unsloth_wmma.cu
       src/kernels/hip/hip_unsloth_dp4a.cu)
   endif()
+  if(STRATA_HIP_GFX906)
+    target_sources(strata_kernels PRIVATE
+      src/kernels/cuda/v4_registry_gfx906.cu)
+  endif()
   if(STRATA_ISA_FLOOR STREQUAL "avx")
     if(MSVC)
       set_source_files_properties(src/kernels/ngram.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX")

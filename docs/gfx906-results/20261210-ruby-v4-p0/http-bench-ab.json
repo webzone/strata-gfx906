@@ -1,0 +1,974 @@
+{
+  "gpu": 1,
+  "timestamp_utc": "2026-12-11T05:52:10Z",
+  "configs": [
+    {
+      "name": "A0_baseline",
+      "exe": "/home/chris/dev/strata-gfx906/build-q4lite-rocm10/strata",
+      "env_overrides": {},
+      "runs": {
+        "decode_spsc": {
+          "label": "decode_spsc",
+          "prompt_tokens": 79,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 79,
+          "completion_tokens": 256,
+          "prompt_ms": 1004.5,
+          "real_prefill_tps": 78.65,
+          "effective_prefill_tps": 78.65,
+          "predicted_ms": 1829.4,
+          "decode_tps": 139.94,
+          "wall_s": 2.8414,
+          "draft_n": 239,
+          "draft_n_accepted": 180,
+          "content_sha256_12": "790307bd971c",
+          "content_preview": "```cpp\n#pragma once\n\n#include <atomic>\n#include <cstddef>\n#include <new>\n#include <type_traits>\n#include <utility>\n\ntemplate <typename T>\nclass SpscRingBuffer {\n    static constexpr std::size_t kCacheLineSize = 64;\n\npubl",
+          "raw_usage": {
+            "prompt_tokens": 79,
+            "completion_tokens": 256,
+            "total_tokens": 335,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 79,
+            "prompt_ms": 1004.5,
+            "prompt_per_token_ms": 12.715,
+            "prompt_per_second": 78.6,
+            "predicted_n": 256,
+            "predicted_ms": 1829.4,
+            "predicted_per_token_ms": 7.146,
+            "predicted_per_second": 139.9,
+            "draft_n": 239,
+            "draft_n_accepted": 180
+          }
+        },
+        "decode_prose": {
+          "label": "decode_prose",
+          "prompt_tokens": 49,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 49,
+          "completion_tokens": 256,
+          "prompt_ms": 272.4,
+          "real_prefill_tps": 179.88,
+          "effective_prefill_tps": 179.88,
+          "predicted_ms": 2525.2,
+          "decode_tps": 101.38,
+          "wall_s": 2.8047,
+          "draft_n": 141,
+          "draft_n_accepted": 118,
+          "content_sha256_12": "1e4244f4313b",
+          "content_preview": "# Memory Hierarchy, Cache Coherence, and Branch Prediction in Out-of-Order Superscalar Processors\n\n## The Baseline: Out-of-Order Execution\n\nAn out-of-order superscalar processor fetches instructions in program order but ",
+          "raw_usage": {
+            "prompt_tokens": 49,
+            "completion_tokens": 256,
+            "total_tokens": 305,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 49,
+            "prompt_ms": 272.4,
+            "prompt_per_token_ms": 5.559,
+            "prompt_per_second": 179.9,
+            "predicted_n": 256,
+            "predicted_ms": 2525.2,
+            "predicted_per_token_ms": 9.864,
+            "predicted_per_second": 101.4,
+            "draft_n": 141,
+            "draft_n_accepted": 118
+          }
+        },
+        "cold_pp512": {
+          "label": "cold_pp512",
+          "prompt_tokens": 1057,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 1057,
+          "completion_tokens": 13,
+          "prompt_ms": 2149.5,
+          "real_prefill_tps": 491.74,
+          "effective_prefill_tps": 491.74,
+          "predicted_ms": 85.0,
+          "decode_tps": 152.94,
+          "wall_s": 2.2447,
+          "draft_n": 13,
+          "draft_n_accepted": 10,
+          "content_sha256_12": "09192475bf6d",
+          "content_preview": "MI50-V4-PP512-OK",
+          "raw_usage": {
+            "prompt_tokens": 1057,
+            "completion_tokens": 13,
+            "total_tokens": 1070,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 1057,
+            "prompt_ms": 2149.5,
+            "prompt_per_token_ms": 2.034,
+            "prompt_per_second": 491.7,
+            "predicted_n": 13,
+            "predicted_ms": 85.0,
+            "predicted_per_token_ms": 6.538,
+            "predicted_per_second": 152.9,
+            "draft_n": 13,
+            "draft_n_accepted": 10
+          }
+        },
+        "cold_8k": {
+          "label": "cold_8k",
+          "prompt_tokens": 11516,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 11516,
+          "completion_tokens": 15,
+          "prompt_ms": 8999.4,
+          "real_prefill_tps": 1279.64,
+          "effective_prefill_tps": 1279.64,
+          "predicted_ms": 128.5,
+          "decode_tps": 116.73,
+          "wall_s": 9.1571,
+          "draft_n": 11,
+          "draft_n_accepted": 9,
+          "content_sha256_12": "a142cca2c03c",
+          "content_preview": "MI50-V4-NEEDLE-8K-OK",
+          "raw_usage": {
+            "prompt_tokens": 11516,
+            "completion_tokens": 15,
+            "total_tokens": 11531,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 11516,
+            "prompt_ms": 8999.4,
+            "prompt_per_token_ms": 0.781,
+            "prompt_per_second": 1279.6,
+            "predicted_n": 15,
+            "predicted_ms": 128.5,
+            "predicted_per_token_ms": 8.567,
+            "predicted_per_second": 116.7,
+            "draft_n": 11,
+            "draft_n_accepted": 9
+          }
+        },
+        "cold_16k": {
+          "label": "cold_16k",
+          "prompt_tokens": 23554,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 23554,
+          "completion_tokens": 16,
+          "prompt_ms": 18167.8,
+          "real_prefill_tps": 1296.47,
+          "effective_prefill_tps": 1296.47,
+          "predicted_ms": 149.4,
+          "decode_tps": 107.1,
+          "wall_s": 18.3568,
+          "draft_n": 12,
+          "draft_n_accepted": 9,
+          "content_sha256_12": "09f5d2a61ce8",
+          "content_preview": "MI50-V4-NEEDLE-16K-OK",
+          "raw_usage": {
+            "prompt_tokens": 23554,
+            "completion_tokens": 16,
+            "total_tokens": 23570,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 23554,
+            "prompt_ms": 18167.8,
+            "prompt_per_token_ms": 0.771,
+            "prompt_per_second": 1296.5,
+            "predicted_n": 16,
+            "predicted_ms": 149.4,
+            "predicted_per_token_ms": 9.338,
+            "predicted_per_second": 107.1,
+            "draft_n": 12,
+            "draft_n_accepted": 9
+          }
+        }
+      },
+      "vram_used_bytes": 28432871424,
+      "startup_notes": [
+        "[strata] 2026-12-11 05:48:16 engine started: /home/chris/dev/strata-gfx906/build-q4lite-rocm10/strata --serve --pack /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/pack-trunk40 --native /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/qwen4-35b-a3b-ud-q4_k_xl-trunk40.gguf --native-dense-gguf /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/qwen4-35b-a3b-ud-q4_k_xl-trunk40.gguf --ple-gguf /dev/shm/qwen4-35b-a3b-ple-iq4_nl.gguf --ple-io ram --mmap-experts --expert-profile /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/expert-profile.bin --expert-cache auto --max-context 262144 --kv int8 --kv-resident 131072 --pool-workers 2 --prefill 8192 --no-prefill-borrow --lookup-chain 2 --suffix-draft 0 --prompt-cache 6 --adapt-every 0 --pcie-frac 0 --vram-reserve-mib 448 --conversation-cache-mib 32768 --conversation-cache-slots 32 --conversation-cache-min-free-mib 8192 --conversation-cache-min-tokens 256 --spec 8 --draft dflash2 --draft-model /home/chris/dev/strata-gfx906/models/qwen4-ud-q4_k_xl/dflash2/qwen4-35b-a3b-dflash2.q4_0-selq4.pack --draft-fallback none --mtp-draft-vocab /home/chris/dev/strata-gfx906/terminal/data/draft_vocab_en.bin --draft-conf 0.55 --draft-tap block-input",
+        "native dense: STRATA_Q8_PACKED=1 packed 100 Q8_0 matrices for decode (+106.2 MiB)",
+        "native dense: STRATA_Q8_INPLACE=1 packed 150 Q8_0 matrices in-place (1317.5 MiB, +0.0 MiB VRAM)",
+        "[strata] 2026-12-11 05:52:11 engine started: /home/chris/dev/strata-gfx906/build-q4lite-rocm10/strata --serve --pack /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/pack-trunk40 --native /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/qwen4-ablit-st-ca-gsq-iq3xxs-trunk40.gguf --native-dense-gguf /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/qwen4-ablit-st-ca-gsq-iq3xxs-trunk40.gguf --ple-gguf /dev/shm/qwen4-35b-a3b-ngram-bf16.gguf --ple-io ram --mmap-experts --expert-profile /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/expert-profile.bin --expert-cache 10240 --max-context 327680 --kv fp16 --kv-resident 0 --pool-workers 2 --prefill 16384 --no-prefill-borrow --lookup-chain 2 --suffix-draft 0 --prompt-cache 6 --adapt-every 0 --pcie-frac 0 --vram-reserve-mib 448 --conversation-cache-mib 24576 --conversation-cache-slots 32 --conversation-cache-min-free-mib 8192 --conversation-cache-min-tokens 256 --spec 8 --draft dflash2 --draft-model /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/dflash2/qwen4-35b-a3b-dflash2.q4_0-selq4.pack --draft-fallback none --mtp-draft-vocab /home/chris/dev/strata-gfx906/terminal/data/draft_vocab_en.bin --draft-conf 0.55 --draft-tap block-input",
+        "native dense: blk.3.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.3.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.7.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.7.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.11.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.11.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.15.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.15.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.19.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.19.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.23.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.23.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.27.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.27.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.31.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.31.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.35.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.35.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.39.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.39.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: STRATA_Q8_PACKED=1 packed 80 Q8_0 matrices for decode (+85.0 MiB)"
+      ]
+    },
+    {
+      "name": "B0_new_off",
+      "exe": "/data/strata-v4-work/build-q4lite-rocm10/strata",
+      "env_overrides": {},
+      "runs": {
+        "decode_spsc": {
+          "label": "decode_spsc",
+          "prompt_tokens": 79,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 79,
+          "completion_tokens": 256,
+          "prompt_ms": 1013.5,
+          "real_prefill_tps": 77.95,
+          "effective_prefill_tps": 77.95,
+          "predicted_ms": 1914.8,
+          "decode_tps": 133.7,
+          "wall_s": 2.9361,
+          "draft_n": 243,
+          "draft_n_accepted": 177,
+          "content_sha256_12": "75053059b1bd",
+          "content_preview": "```cpp\n#pragma once\n\n#include <atomic>\n#include <cstddef>\n#include <new>\n#include <type_traits>\n#include <utility>\n\ntemplate <typename T>\nclass SPSCRingBuffer {\n    static constexpr std::size_t kCacheLineSize = 64;\n\npubl",
+          "raw_usage": {
+            "prompt_tokens": 79,
+            "completion_tokens": 256,
+            "total_tokens": 335,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 79,
+            "prompt_ms": 1013.5,
+            "prompt_per_token_ms": 12.829,
+            "prompt_per_second": 77.9,
+            "predicted_n": 256,
+            "predicted_ms": 1914.8,
+            "predicted_per_token_ms": 7.48,
+            "predicted_per_second": 133.7,
+            "draft_n": 243,
+            "draft_n_accepted": 177
+          }
+        },
+        "decode_prose": {
+          "label": "decode_prose",
+          "prompt_tokens": 49,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 49,
+          "completion_tokens": 256,
+          "prompt_ms": 273.0,
+          "real_prefill_tps": 179.49,
+          "effective_prefill_tps": 179.49,
+          "predicted_ms": 2633.1,
+          "decode_tps": 97.22,
+          "wall_s": 2.9132,
+          "draft_n": 148,
+          "draft_n_accepted": 115,
+          "content_sha256_12": "e64001c1b049",
+          "content_preview": "# Memory Hierarchy, Cache Coherence, and Branch Prediction on Modern OoO Superscalar Processors\n\n## The Baseline: Out-of-Order Execution\n\nAn out-of-order superscalar processor fetches, decodes, and issues instructions be",
+          "raw_usage": {
+            "prompt_tokens": 49,
+            "completion_tokens": 256,
+            "total_tokens": 305,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 49,
+            "prompt_ms": 273.0,
+            "prompt_per_token_ms": 5.571,
+            "prompt_per_second": 179.5,
+            "predicted_n": 256,
+            "predicted_ms": 2633.1,
+            "predicted_per_token_ms": 10.286,
+            "predicted_per_second": 97.2,
+            "draft_n": 148,
+            "draft_n_accepted": 115
+          }
+        },
+        "cold_pp512": {
+          "label": "cold_pp512",
+          "prompt_tokens": 1072,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 1072,
+          "completion_tokens": 13,
+          "prompt_ms": 2158.3,
+          "real_prefill_tps": 496.69,
+          "effective_prefill_tps": 496.69,
+          "predicted_ms": 80.8,
+          "decode_tps": 160.89,
+          "wall_s": 2.2495,
+          "draft_n": 12,
+          "draft_n_accepted": 10,
+          "content_sha256_12": "09192475bf6d",
+          "content_preview": "MI50-V4-PP512-OK",
+          "raw_usage": {
+            "prompt_tokens": 1072,
+            "completion_tokens": 13,
+            "total_tokens": 1085,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 1072,
+            "prompt_ms": 2158.3,
+            "prompt_per_token_ms": 2.013,
+            "prompt_per_second": 496.7,
+            "predicted_n": 13,
+            "predicted_ms": 80.8,
+            "predicted_per_token_ms": 6.215,
+            "predicted_per_second": 160.9,
+            "draft_n": 12,
+            "draft_n_accepted": 10
+          }
+        },
+        "cold_8k": {
+          "label": "cold_8k",
+          "prompt_tokens": 11685,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 11685,
+          "completion_tokens": 15,
+          "prompt_ms": 9058.5,
+          "real_prefill_tps": 1289.95,
+          "effective_prefill_tps": 1289.95,
+          "predicted_ms": 130.6,
+          "decode_tps": 114.85,
+          "wall_s": 9.2188,
+          "draft_n": 11,
+          "draft_n_accepted": 9,
+          "content_sha256_12": "a142cca2c03c",
+          "content_preview": "MI50-V4-NEEDLE-8K-OK",
+          "raw_usage": {
+            "prompt_tokens": 11685,
+            "completion_tokens": 15,
+            "total_tokens": 11700,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 11685,
+            "prompt_ms": 9058.5,
+            "prompt_per_token_ms": 0.775,
+            "prompt_per_second": 1289.9,
+            "predicted_n": 15,
+            "predicted_ms": 130.6,
+            "predicted_per_token_ms": 8.707,
+            "predicted_per_second": 114.9,
+            "draft_n": 11,
+            "draft_n_accepted": 9
+          }
+        },
+        "cold_16k": {
+          "label": "cold_16k",
+          "prompt_tokens": 23895,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 23895,
+          "completion_tokens": 16,
+          "prompt_ms": 18357.8,
+          "real_prefill_tps": 1301.63,
+          "effective_prefill_tps": 1301.63,
+          "predicted_ms": 188.3,
+          "decode_tps": 84.97,
+          "wall_s": 18.5859,
+          "draft_n": 17,
+          "draft_n_accepted": 8,
+          "content_sha256_12": "09f5d2a61ce8",
+          "content_preview": "MI50-V4-NEEDLE-16K-OK",
+          "raw_usage": {
+            "prompt_tokens": 23895,
+            "completion_tokens": 16,
+            "total_tokens": 23911,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 23895,
+            "prompt_ms": 18357.8,
+            "prompt_per_token_ms": 0.768,
+            "prompt_per_second": 1301.6,
+            "predicted_n": 16,
+            "predicted_ms": 188.3,
+            "predicted_per_token_ms": 11.769,
+            "predicted_per_second": 85.0,
+            "draft_n": 17,
+            "draft_n_accepted": 8
+          }
+        }
+      },
+      "vram_used_bytes": 28429082624,
+      "startup_notes": [
+        "[strata] 2026-12-11 05:53:13 engine started: /data/strata-v4-work/build-q4lite-rocm10/strata --serve --pack /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/pack-trunk40 --native /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/qwen4-ablit-st-ca-gsq-iq3xxs-trunk40.gguf --native-dense-gguf /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/qwen4-ablit-st-ca-gsq-iq3xxs-trunk40.gguf --ple-gguf /dev/shm/qwen4-35b-a3b-ngram-bf16.gguf --ple-io ram --mmap-experts --expert-profile /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/expert-profile.bin --expert-cache 10240 --max-context 327680 --kv fp16 --kv-resident 0 --pool-workers 2 --prefill 16384 --no-prefill-borrow --lookup-chain 2 --suffix-draft 0 --prompt-cache 6 --adapt-every 0 --pcie-frac 0 --vram-reserve-mib 448 --conversation-cache-mib 24576 --conversation-cache-slots 32 --conversation-cache-min-free-mib 8192 --conversation-cache-min-tokens 256 --spec 8 --draft dflash2 --draft-model /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/dflash2/qwen4-35b-a3b-dflash2.q4_0-selq4.pack --draft-fallback none --mtp-draft-vocab /home/chris/dev/strata-gfx906/terminal/data/draft_vocab_en.bin --draft-conf 0.55 --draft-tap block-input",
+        "native dense: blk.3.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.3.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.7.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.7.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.11.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.11.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.15.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.15.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.19.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.19.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.23.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.23.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.27.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.27.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.31.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.31.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.35.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.35.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.39.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.39.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: STRATA_Q8_PACKED=1 packed 80 Q8_0 matrices for decode (+85.0 MiB)",
+        "native dense: STRATA_Q8_INPLACE=1 packed 150 Q8_0 matrices in-place (1317.5 MiB, +0.0 MiB VRAM)",
+        "strata generate: R4 hit path ON - resident experts are computed on the GPU",
+        "strata generate: token graph hit path: 10240 resident experts, decided on the device"
+      ]
+    },
+    {
+      "name": "B1_v4_hc10",
+      "exe": "/data/strata-v4-work/build-q4lite-rocm10/strata",
+      "env_overrides": {
+        "STRATA_V4_REPACK_GFX906": "1",
+        "STRATA_GR_Q8_GFX906": "10",
+        "STRATA_GEMM_Q8V_GFX906": "0"
+      },
+      "runs": {
+        "decode_spsc": {
+          "label": "decode_spsc",
+          "prompt_tokens": 79,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 79,
+          "completion_tokens": 256,
+          "prompt_ms": 1091.3,
+          "real_prefill_tps": 72.39,
+          "effective_prefill_tps": 72.39,
+          "predicted_ms": 1653.9,
+          "decode_tps": 154.79,
+          "wall_s": 2.7528,
+          "draft_n": 248,
+          "draft_n_accepted": 182,
+          "content_sha256_12": "282923f27283",
+          "content_preview": "```cpp\n#pragma once\n\n#include <atomic>\n#include <cstddef>\n#include <new>\n#include <type_traits>\n#include <utility>\n\ntemplate <typename T>\nclass SpscRingBuffer {\n    static constexpr std::size_t kCacheLineSize = 64;\n\npubl",
+          "raw_usage": {
+            "prompt_tokens": 79,
+            "completion_tokens": 256,
+            "total_tokens": 335,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 79,
+            "prompt_ms": 1091.3,
+            "prompt_per_token_ms": 13.814,
+            "prompt_per_second": 72.4,
+            "predicted_n": 256,
+            "predicted_ms": 1653.9,
+            "predicted_per_token_ms": 6.461,
+            "predicted_per_second": 154.8,
+            "draft_n": 248,
+            "draft_n_accepted": 182
+          }
+        },
+        "decode_prose": {
+          "label": "decode_prose",
+          "prompt_tokens": 49,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 49,
+          "completion_tokens": 256,
+          "prompt_ms": 236.1,
+          "real_prefill_tps": 207.54,
+          "effective_prefill_tps": 207.54,
+          "predicted_ms": 2382.0,
+          "decode_tps": 107.47,
+          "wall_s": 2.6256,
+          "draft_n": 143,
+          "draft_n_accepted": 122,
+          "content_sha256_12": "431278470027",
+          "content_preview": "# Memory Hierarchy, Cache Coherence, and Branch Prediction in Out-of-Order Superscalar Processors\n\n## The Baseline: Out-of-Order Execution\n\nAn out-of-order superscalar processor fetches instructions sequentially but exec",
+          "raw_usage": {
+            "prompt_tokens": 49,
+            "completion_tokens": 256,
+            "total_tokens": 305,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 49,
+            "prompt_ms": 236.1,
+            "prompt_per_token_ms": 4.818,
+            "prompt_per_second": 207.5,
+            "predicted_n": 256,
+            "predicted_ms": 2382.0,
+            "predicted_per_token_ms": 9.305,
+            "predicted_per_second": 107.5,
+            "draft_n": 143,
+            "draft_n_accepted": 122
+          }
+        },
+        "cold_pp512": {
+          "label": "cold_pp512",
+          "prompt_tokens": 1132,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 1132,
+          "completion_tokens": 13,
+          "prompt_ms": 2323.4,
+          "real_prefill_tps": 487.22,
+          "effective_prefill_tps": 487.22,
+          "predicted_ms": 68.6,
+          "decode_tps": 189.5,
+          "wall_s": 2.4023,
+          "draft_n": 11,
+          "draft_n_accepted": 10,
+          "content_sha256_12": "09192475bf6d",
+          "content_preview": "MI50-V4-PP512-OK",
+          "raw_usage": {
+            "prompt_tokens": 1132,
+            "completion_tokens": 13,
+            "total_tokens": 1145,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 1132,
+            "prompt_ms": 2323.4,
+            "prompt_per_token_ms": 2.052,
+            "prompt_per_second": 487.2,
+            "predicted_n": 13,
+            "predicted_ms": 68.6,
+            "predicted_per_token_ms": 5.277,
+            "predicted_per_second": 189.5,
+            "draft_n": 11,
+            "draft_n_accepted": 10
+          }
+        },
+        "cold_8k": {
+          "label": "cold_8k",
+          "prompt_tokens": 12361,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 12361,
+          "completion_tokens": 15,
+          "prompt_ms": 9674.1,
+          "real_prefill_tps": 1277.74,
+          "effective_prefill_tps": 1277.74,
+          "predicted_ms": 125.5,
+          "decode_tps": 119.52,
+          "wall_s": 9.8303,
+          "draft_n": 13,
+          "draft_n_accepted": 9,
+          "content_sha256_12": "a142cca2c03c",
+          "content_preview": "MI50-V4-NEEDLE-8K-OK",
+          "raw_usage": {
+            "prompt_tokens": 12361,
+            "completion_tokens": 15,
+            "total_tokens": 12376,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 12361,
+            "prompt_ms": 9674.1,
+            "prompt_per_token_ms": 0.783,
+            "prompt_per_second": 1277.7,
+            "predicted_n": 15,
+            "predicted_ms": 125.5,
+            "predicted_per_token_ms": 8.367,
+            "predicted_per_second": 119.5,
+            "draft_n": 13,
+            "draft_n_accepted": 9
+          }
+        },
+        "cold_16k": {
+          "label": "cold_16k",
+          "prompt_tokens": 25259,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 25259,
+          "completion_tokens": 16,
+          "prompt_ms": 19591.4,
+          "real_prefill_tps": 1289.29,
+          "effective_prefill_tps": 1289.29,
+          "predicted_ms": 147.8,
+          "decode_tps": 108.25,
+          "wall_s": 19.7804,
+          "draft_n": 14,
+          "draft_n_accepted": 9,
+          "content_sha256_12": "09f5d2a61ce8",
+          "content_preview": "MI50-V4-NEEDLE-16K-OK",
+          "raw_usage": {
+            "prompt_tokens": 25259,
+            "completion_tokens": 16,
+            "total_tokens": 25275,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 25259,
+            "prompt_ms": 19591.4,
+            "prompt_per_token_ms": 0.776,
+            "prompt_per_second": 1289.3,
+            "predicted_n": 16,
+            "predicted_ms": 147.8,
+            "predicted_per_token_ms": 9.238,
+            "predicted_per_second": 108.3,
+            "draft_n": 14,
+            "draft_n_accepted": 9
+          }
+        }
+      },
+      "vram_used_bytes": 28678754304,
+      "startup_notes": [
+        "[strata] 2026-12-11 05:54:02 engine started: /data/strata-v4-work/build-q4lite-rocm10/strata --serve --pack /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/pack-trunk40 --native /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/qwen4-ablit-st-ca-gsq-iq3xxs-trunk40.gguf --native-dense-gguf /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/qwen4-ablit-st-ca-gsq-iq3xxs-trunk40.gguf --ple-gguf /dev/shm/qwen4-35b-a3b-ngram-bf16.gguf --ple-io ram --mmap-experts --expert-profile /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/expert-profile.bin --expert-cache 10240 --max-context 327680 --kv fp16 --kv-resident 0 --pool-workers 2 --prefill 16384 --no-prefill-borrow --lookup-chain 2 --suffix-draft 0 --prompt-cache 6 --adapt-every 0 --pcie-frac 0 --vram-reserve-mib 448 --conversation-cache-mib 24576 --conversation-cache-slots 32 --conversation-cache-min-free-mib 8192 --conversation-cache-min-tokens 256 --spec 8 --draft dflash2 --draft-model /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/dflash2/qwen4-35b-a3b-dflash2.q4_0-selq4.pack --draft-fallback none --mtp-draft-vocab /home/chris/dev/strata-gfx906/terminal/data/draft_vocab_en.bin --draft-conf 0.55 --draft-tap block-input",
+        "strata v4_gfx906: wave64 v4 weight repacking enabled (STRATA_V4_REPACK_GFX906=1)",
+        "native dense: blk.3.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.3.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.7.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.7.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.11.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.11.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.15.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.15.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.19.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.19.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.23.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.23.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.27.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.27.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.31.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.31.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.35.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.35.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.39.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.39.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: STRATA_V4_REPACK_GFX906: 250 in-place Q8_0 (1423.8 MiB, +0.0 MiB VRAM), 0 shadow v4 (+0.0 MiB VRAM)",
+        "native head: STRATA_V4_REPACK_GFX906 shadow v4 output.weight (Q6_K, +397.9 MiB VRAM)",
+        "strata generate: R4 hit path ON - resident experts are computed on the GPU"
+      ]
+    },
+    {
+      "name": "B2_v4_hc10_q8v",
+      "exe": "/data/strata-v4-work/build-q4lite-rocm10/strata",
+      "env_overrides": {
+        "STRATA_V4_REPACK_GFX906": "1",
+        "STRATA_GR_Q8_GFX906": "10",
+        "STRATA_GEMM_Q8V_GFX906": "1"
+      },
+      "runs": {
+        "decode_spsc": {
+          "label": "decode_spsc",
+          "prompt_tokens": 79,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 79,
+          "completion_tokens": 256,
+          "prompt_ms": 991.4,
+          "real_prefill_tps": 79.69,
+          "effective_prefill_tps": 79.69,
+          "predicted_ms": 1647.5,
+          "decode_tps": 155.39,
+          "wall_s": 2.6464,
+          "draft_n": 239,
+          "draft_n_accepted": 181,
+          "content_sha256_12": "db2749991bec",
+          "content_preview": "```cpp\n#pragma once\n\n#include <atomic>\n#include <cstddef>\n#include <new>\n#include <type_traits>\n#include <utility>\n\ntemplate <typename T>\nclass SpscRingBuffer {\n    static constexpr std::size_t kCacheLineSize = 64;\n\npubl",
+          "raw_usage": {
+            "prompt_tokens": 79,
+            "completion_tokens": 256,
+            "total_tokens": 335,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 79,
+            "prompt_ms": 991.4,
+            "prompt_per_token_ms": 12.549,
+            "prompt_per_second": 79.7,
+            "predicted_n": 256,
+            "predicted_ms": 1647.5,
+            "predicted_per_token_ms": 6.436,
+            "predicted_per_second": 155.4,
+            "draft_n": 239,
+            "draft_n_accepted": 181
+          }
+        },
+        "decode_prose": {
+          "label": "decode_prose",
+          "prompt_tokens": 49,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 49,
+          "completion_tokens": 256,
+          "prompt_ms": 232.7,
+          "real_prefill_tps": 210.57,
+          "effective_prefill_tps": 210.57,
+          "predicted_ms": 2382.5,
+          "decode_tps": 107.45,
+          "wall_s": 2.6226,
+          "draft_n": 143,
+          "draft_n_accepted": 122,
+          "content_sha256_12": "431278470027",
+          "content_preview": "# Memory Hierarchy, Cache Coherence, and Branch Prediction in Out-of-Order Superscalar Processors\n\n## The Baseline: Out-of-Order Execution\n\nAn out-of-order superscalar processor fetches instructions sequentially but exec",
+          "raw_usage": {
+            "prompt_tokens": 49,
+            "completion_tokens": 256,
+            "total_tokens": 305,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 49,
+            "prompt_ms": 232.7,
+            "prompt_per_token_ms": 4.749,
+            "prompt_per_second": 210.6,
+            "predicted_n": 256,
+            "predicted_ms": 2382.5,
+            "predicted_per_token_ms": 9.307,
+            "predicted_per_second": 107.5,
+            "draft_n": 143,
+            "draft_n_accepted": 122
+          }
+        },
+        "cold_pp512": {
+          "label": "cold_pp512",
+          "prompt_tokens": 1177,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 1177,
+          "completion_tokens": 13,
+          "prompt_ms": 2234.2,
+          "real_prefill_tps": 526.81,
+          "effective_prefill_tps": 526.81,
+          "predicted_ms": 71.2,
+          "decode_tps": 182.58,
+          "wall_s": 2.3167,
+          "draft_n": 12,
+          "draft_n_accepted": 10,
+          "content_sha256_12": "09192475bf6d",
+          "content_preview": "MI50-V4-PP512-OK",
+          "raw_usage": {
+            "prompt_tokens": 1177,
+            "completion_tokens": 13,
+            "total_tokens": 1190,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 1177,
+            "prompt_ms": 2234.2,
+            "prompt_per_token_ms": 1.898,
+            "prompt_per_second": 526.8,
+            "predicted_n": 13,
+            "predicted_ms": 71.2,
+            "predicted_per_token_ms": 5.477,
+            "predicted_per_second": 182.6,
+            "draft_n": 12,
+            "draft_n_accepted": 10
+          }
+        },
+        "cold_8k": {
+          "label": "cold_8k",
+          "prompt_tokens": 12868,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 12868,
+          "completion_tokens": 15,
+          "prompt_ms": 9619.1,
+          "real_prefill_tps": 1337.76,
+          "effective_prefill_tps": 1337.76,
+          "predicted_ms": 145.4,
+          "decode_tps": 103.16,
+          "wall_s": 9.7943,
+          "draft_n": 14,
+          "draft_n_accepted": 8,
+          "content_sha256_12": "a142cca2c03c",
+          "content_preview": "MI50-V4-NEEDLE-8K-OK",
+          "raw_usage": {
+            "prompt_tokens": 12868,
+            "completion_tokens": 15,
+            "total_tokens": 12883,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 12868,
+            "prompt_ms": 9619.1,
+            "prompt_per_token_ms": 0.748,
+            "prompt_per_second": 1337.8,
+            "predicted_n": 15,
+            "predicted_ms": 145.4,
+            "predicted_per_token_ms": 9.693,
+            "predicted_per_second": 103.2,
+            "draft_n": 14,
+            "draft_n_accepted": 8
+          }
+        },
+        "cold_16k": {
+          "label": "cold_16k",
+          "prompt_tokens": 26282,
+          "cached_tokens": 0,
+          "new_prompt_tokens": 26282,
+          "completion_tokens": 16,
+          "prompt_ms": 19499.2,
+          "real_prefill_tps": 1347.85,
+          "effective_prefill_tps": 1347.85,
+          "predicted_ms": 142.8,
+          "decode_tps": 112.04,
+          "wall_s": 19.6832,
+          "draft_n": 12,
+          "draft_n_accepted": 9,
+          "content_sha256_12": "09f5d2a61ce8",
+          "content_preview": "MI50-V4-NEEDLE-16K-OK",
+          "raw_usage": {
+            "prompt_tokens": 26282,
+            "completion_tokens": 16,
+            "total_tokens": 26298,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "raw_timings": {
+            "cache_n": 0,
+            "prompt_n": 26282,
+            "prompt_ms": 19499.2,
+            "prompt_per_token_ms": 0.742,
+            "prompt_per_second": 1347.9,
+            "predicted_n": 16,
+            "predicted_ms": 142.8,
+            "predicted_per_token_ms": 8.925,
+            "predicted_per_second": 112.0,
+            "draft_n": 12,
+            "draft_n_accepted": 9
+          }
+        }
+      },
+      "vram_used_bytes": 28678737920,
+      "startup_notes": [
+        "[strata] 2026-12-11 05:54:54 engine started: /data/strata-v4-work/build-q4lite-rocm10/strata --serve --pack /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/pack-trunk40 --native /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/qwen4-ablit-st-ca-gsq-iq3xxs-trunk40.gguf --native-dense-gguf /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/qwen4-ablit-st-ca-gsq-iq3xxs-trunk40.gguf --ple-gguf /dev/shm/qwen4-35b-a3b-ngram-bf16.gguf --ple-io ram --mmap-experts --expert-profile /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/expert-profile.bin --expert-cache 10240 --max-context 327680 --kv fp16 --kv-resident 0 --pool-workers 2 --prefill 16384 --no-prefill-borrow --lookup-chain 2 --suffix-draft 0 --prompt-cache 6 --adapt-every 0 --pcie-frac 0 --vram-reserve-mib 448 --conversation-cache-mib 24576 --conversation-cache-slots 32 --conversation-cache-min-free-mib 8192 --conversation-cache-min-tokens 256 --spec 8 --draft dflash2 --draft-model /home/chris/dev/strata-gfx906/models/qwen4-ablit-st-ca-gsq-iq3xxs/dflash2/qwen4-35b-a3b-dflash2.q4_0-selq4.pack --draft-fallback none --mtp-draft-vocab /home/chris/dev/strata-gfx906/terminal/data/draft_vocab_en.bin --draft-conf 0.55 --draft-tap block-input",
+        "strata v4_gfx906: wave64 v4 weight repacking enabled (STRATA_V4_REPACK_GFX906=1)",
+        "native dense: blk.3.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.3.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.7.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.7.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.11.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.11.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.15.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.15.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.19.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.19.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.23.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.23.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.27.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.27.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.31.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.31.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.35.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.35.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.39.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: blk.39.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)",
+        "native dense: STRATA_V4_REPACK_GFX906: 250 in-place Q8_0 (1423.8 MiB, +0.0 MiB VRAM), 0 shadow v4 (+0.0 MiB VRAM)",
+        "native head: STRATA_V4_REPACK_GFX906 shadow v4 output.weight (Q6_K, +397.9 MiB VRAM)",
+        "strata generate: R4 hit path ON - resident experts are computed on the GPU"
+      ]
+    }
+  ]
+}

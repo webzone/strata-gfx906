@@ -6,6 +6,8 @@
 #include "strata/core/tc_sm75.hpp"
 #include "strata/kernels/iq_kernels.hpp"
 #include "strata/kernels/native_mmvq.hpp"
+#include "strata/kernels/v4_registry_gfx906.hpp"
+#include <type_traits>
 #include "strata/core/defaults_026.hpp"
 #include "strata/core/sm120_series.hpp"
 
@@ -393,6 +395,27 @@ void launch(int type, const void* blocks, int64_t row0, int64_t rows, int64_t co
     const uint8_t* p = (const uint8_t*) blocks;
     cudaStream_t st = (cudaStream_t) stream;
     if (type == 8) {
+#if defined(STRATA_HIP_GFX906)
+        if constexpr (std::is_same_v<T, H16>) {
+            if (v4_repack_gfx906_dequant_q8_0_f16(blocks, row0, rows, cols, ld, reinterpret_cast<uint16_t*>(out), stream)) {
+                const cudaError_t e = cudaGetLastError();
+                if (e != cudaSuccess) {
+                    std::fprintf(stderr, "dequant v4 f16 launch: %s\n", cudaGetErrorString(e));
+                    std::exit(1);
+                }
+                return;
+            }
+        } else if constexpr (std::is_same_v<T, uint16_t>) {
+            if (v4_repack_gfx906_dequant_q8_0_bf16(blocks, row0, rows, cols, ld, out, stream)) {
+                const cudaError_t e = cudaGetLastError();
+                if (e != cudaSuccess) {
+                    std::fprintf(stderr, "dequant v4 bf16 launch: %s\n", cudaGetErrorString(e));
+                    std::exit(1);
+                }
+                return;
+            }
+        }
+#endif
         const int8_t* pqs = nullptr;
         const void* pd = nullptr;
         int pn_in = 0, pn_out = 0;

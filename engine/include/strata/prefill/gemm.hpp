@@ -60,6 +60,14 @@ public:
     void native(const uint16_t* X, int ggml_type, const void* W_blocks, float* Y, int64_t T, int64_t N, int64_t K,
                 int64_t ldy = 0, float beta = 0.0f, int64_t ldx = 0);
 
+    /// MI50/MI60 (gfx906) opt-in STRATA_GEMM_Q8V_GFX906=1: run BF16 (or FP16 when f16_io_ / x_is_f16) activations
+    /// directly against a v4-registered Q8_0 weight matrix (e.g. STRATA_HC_Q8 hc_down/hc_up) via gfx906-kit sdot4
+    /// Q8V GEMM without BF16 dequantization.
+    /// Returns false if disabled, ineligible, or not registered (caller falls back to hc_bf16_view + bf16()).
+    bool bf16_q8v_gfx906(const uint16_t* X_16, int64_t ldx, const void* W_q8_key, float* Y,
+                         int64_t T, int64_t N, int64_t K, int64_t ldy = 0, float beta = 0.0f,
+                         bool x_is_f16 = false);
+
     /// HIP gfx103x (prompt_f16()): bf16() takes X as the FP16 image the prompt path's kernels write (set_act_f16),
     /// and bf16() / f16() / native() run the GEMM with FP16 out (rocBLAS's tuned kernels there), widened in place in
     /// Y's own rows.  Off (default): every call is what it was.  Set by Prefill::init, together with set_act_f16.

@@ -72,6 +72,8 @@ public:
 private:
     std::vector<void*> weights_;
     std::vector<const void*> packed_keys_;   // GGUF-layout pointers registered with STRATA_Q8_PACKED=1
+    std::vector<void*> v4_shadow_;           // opt-in STRATA_V4_REPACK_GFX906 shadow buffers (non-Q8_0 / non-aligned)
+    std::vector<const void*> v4_keys_;       // device pointers registered in v4_registry_gfx906
     void* scratch_ = nullptr;
     uint64_t bytes_ = 0;
     uint64_t allocated_ = 0;

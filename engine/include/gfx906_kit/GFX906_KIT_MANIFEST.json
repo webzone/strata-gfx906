@@ -1,13 +1,13 @@
 {
-  "commit": "defcbc70243dbca5b0de594a6e5d36026913eb62",
+  "commit": "9d0d8ababab2d144416e50793f15385fe2d23596",
   "dirty": false,
   "files": {
     "LICENSE": "4475617992570d9296377d68ec36762a0b37e607553f6f88dcb72b7075e7afe5",
-    "README.md": "aae358fa57c16c798370353d9727bb296b57824b007af5c4d00ea86dea69ad72",
+    "README.md": "8c65f18c554f41c1ba154c6b676f15c91135966118048f89c84ccf37eb8ea619",
     "core/arch.h": "f881b0d01e763412442d9bd50a5f6f9f6e37759718da3e3b313ea74fd3506c68",
     "core/math_intrinsics.h": "5b73585601b4557aac08b9c09dfab69e4610b7d01e55b21c0b71147b1092ef22",
-    "core/mem_loads.h": "2a71f278c091913518cd290d825aac969bf861abf7a0d13f18bc199fe019b2af",
-    "core/wave32_on_64.h": "c1e25cb765d630bda82cecd1e3ee14511150c51ad21697e66423903c59049010",
+    "core/mem_loads.h": "d9d95ef4afdd775676f93fc5d571616fcd9c6eef32a338ede570912935b8309f",
+    "core/wave32_on_64.h": "eae33b06fc5b1d06e48dcf7e2d3244d75cd1daf76b00eb5b7c35b3bfe91cac9a",
     "gemm/bf16_compat.cuh": "ab37879e335925a75a4fdf5815c162b63c548ed3dcdf9c38367c41e10eee9d7a",
     "gemm/rocblas_solution_table.hpp": "bc6f4cd251bd013c59b0230279a219f21a41c06f22e5048d36c92b69e22d333d",
     "gemm/splitk_reduce.cuh": "303a2c9d8630e48eba5cc466f417ebde3dc08b2f084d44aa257494166ab477c7",
@@ -15,12 +15,18 @@
     "gfx906_gguf_dot.cuh": "cc9fbad8b7f601e49ab930a22fb8ab3f6d931604e88615a48b947c69a081cdb2",
     "gfx906_primitives.h": "3346e26afb1926d183682166571664aa2d88316da545de6664a61fa4aa9a6fda",
     "gfx906_rocblas.hpp": "8c4c11f763772a02096759106a4bdcb0cea8b201d574ea1e0073fbc1cdc1f23d",
-    "quant/gguf_blocks.h": "fbd5f75bfab8091571d4d190e6bf55642734b3f7c3749f4feb0e83eeeb871727",
+    "gfx906_v4.cuh": "c5a999c47c37858e5241362671128dc83093d88614abe661b47bb8efcf46ad9b",
+    "quant/gguf_blocks.h": "1ebc86a5f203df94c0ea6b15ecd4a02b4f892836a96a7eeb12ac2d9926503609",
     "quant/gguf_dot.cuh": "37f917df85c410c596d1e2a0abb505b495b0b9448592baf0b3bdb4e485ded0d6",
-    "version.h": "4710e8c39c95b6adf13ab997d125c4b02f36134187f4208ad1ed7bd0f2ac684b"
+    "quant/gguf_gemm_q8v.cuh": "0b3656ce68012210356487299f7d7dadbb9201baaec98bc15796b205e5f69281",
+    "quant/gguf_q8_fast.cuh": "769f63fba9a2c1125ff07bfe425e715fc4762036e5809490ec2e7bfe793c1137",
+    "quant/v4_layout.h": "a4dfa606ab4b452c4f77e98a256b6f0b70700d396a36a87ae01aa139f11fc37d",
+    "quant/v4_mmvq.cuh": "9ffa2c16537b91411634a0969ab53d5f69aacf0b4008581dcb4db74a21430bb9",
+    "quant/v4_repack.cuh": "3629fd899781976634e5e917af33f009d8163ae50e8da1912e5d6825a44a9f0c",
+    "version.h": "6ed2b65c4c9452a225c353711ca4be5606118d0ab932a92787eab93171fa97eb"
   },
   "schema": 1,
-  "tag": "v0.2.0",
+  "tag": "v0.3.0",
   "upstream_repo": "gfx906-kit",
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

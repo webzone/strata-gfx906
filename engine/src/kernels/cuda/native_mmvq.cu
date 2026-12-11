@@ -24,6 +24,7 @@
 // SOFTWARE.
 
 #include "strata/kernels/native_mmvq.hpp"
+#include "strata/kernels/v4_registry_gfx906.hpp"
 #include "strata/kernels/dense_i8_tc.hpp"
 #include "strata/kernels/dp4a.hpp"
 #include "strata/kernels/q8_1_finite.hpp"
@@ -3326,6 +3327,7 @@ void native_q5_k_mmvq(const void* weights, const void* x_q8_1, float* y,
     validate_stream(stream);
     if (rdna_kq_mmvq(13, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
 #if defined(STRATA_HIP_GFX906)
+    if (v4_repack_gfx906_mmvq(13, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
     if (kq906::launch<13>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
 #endif
     STRATA_WAVE_MMVQ(Q5KTraits)
@@ -3536,6 +3538,7 @@ void native_iq4_xs_mmvq(const void* weights, const void* x_q8_1, float* y,
     validate_stream(stream);
     if (rdna_kq_mmvq(23, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
 #if defined(STRATA_HIP_GFX906)
+    if (v4_repack_gfx906_mmvq(23, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
     if (kq906::launch<23>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
 #endif
     STRATA_WAVE_MMVQ(IQ4XSTraits)
@@ -3580,6 +3583,7 @@ void native_q4_k_mmvq(const void* weights, const void* x_q8_1, float* y,
     validate_stream(stream);
     if (rdna_kq_mmvq(12, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
 #if defined(STRATA_HIP_GFX906)
+    if (v4_repack_gfx906_mmvq(12, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
     if (kq906::launch<12>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
 #endif
     STRATA_WAVE_MMVQ(Q4KTraits)
@@ -3625,6 +3629,7 @@ void native_q6_k_mmvq(const void* weights, const void* x_q8_1, float* y,
     validate_stream(stream);
     if (rdna_q6k_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
 #if defined(STRATA_HIP_GFX906)
+    if (v4_repack_gfx906_mmvq(14, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
     if (kq906::launch<14>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
 #endif
     STRATA_WAVE_MMVQ(Q6KTraits)
@@ -3662,10 +3667,11 @@ void native_q6_k_f32(const void* weights, const float* x, void* scratch_q8_1,
 void native_q4_0_mmvq(const void* weights, const void* x_q8_1, float* y,
                        int n_in, int n_out, int ncols, void* stream) {
 #if defined(STRATA_HIP_GFX906)
-    if (kq906::enabled()) {
+    if (v4_repack_gfx906_enabled() || kq906::enabled()) {
         validate_shape(n_in, ncols, 32);
         if (n_out <= 0) throw std::invalid_argument("native MMVQ requires n_out > 0");
         validate_pointer(weights); validate_pointer(x_q8_1); validate_pointer(y); validate_stream(stream);
+        if (v4_repack_gfx906_mmvq(2, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
         if (kq906::launch<2>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
     }
 #endif
@@ -3707,6 +3713,12 @@ bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void*
         return false;
     const auto& reg = q8_packed_registry();
     if (reg.count(w1) || reg.count(w2)) return false;
+#if defined(STRATA_HIP_GFX906)
+    {
+        V4RegEntry tmp;
+        if (v4_repack_gfx906_lookup(w1, tmp) || v4_repack_gfx906_lookup(w2, tmp)) return false;
+    }
+#endif
     const auto* a = static_cast<const Q80Block*>(w1);
     const auto* b = static_cast<const Q80Block*>(w2);
     const auto* x = static_cast<const Q81Block*>(x_q8_1);
@@ -3726,6 +3738,14 @@ bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void*
 
 void native_q8_0_mmvq(const void* weights, const void* x_q8_1, float* y,
                        int n_in, int n_out, int ncols, void* stream) {
+#if defined(STRATA_HIP_GFX906)
+    if (v4_repack_gfx906_enabled()) {
+        validate_shape(n_in, ncols, 32);
+        if (n_out <= 0) throw std::invalid_argument("native MMVQ requires n_out > 0");
+        validate_pointer(weights); validate_pointer(x_q8_1); validate_pointer(y); validate_stream(stream);
+        if (v4_repack_gfx906_mmvq(8, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
+    }
+#endif
     if (q8_packed_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) return;   // STRATA_Q8_PACKED / STRATA_Q8_GFX906=1 tensors
     if (ncols >= 8 && rdna_q80_wmma_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
 #if defined(STRATA_HIP_GFX906)
@@ -3741,7 +3761,14 @@ void native_q8_0_mmvq(const void* weights, const void* x_q8_1, float* y,
 
 void native_q8_0_f32(const void* weights, const float* x, void* scratch_q8_1,
                       float* y, int n_in, int n_out, int ncols, void* stream) {
-    if (!q8_packed_registry().empty() && q8_packed_registry().count(weights)) {
+    bool use_mmvq = !q8_packed_registry().empty() && q8_packed_registry().count(weights);
+#if defined(STRATA_HIP_GFX906)
+    if (!use_mmvq) {
+        V4RegEntry tmp;
+        use_mmvq = v4_repack_gfx906_lookup(weights, tmp);
+    }
+#endif
+    if (use_mmvq) {
         validate_shape(n_in, ncols, 32);
         if (n_out <= 0) throw std::invalid_argument("native MMVQ requires n_out > 0");
         validate_pointer(weights);
@@ -3759,10 +3786,11 @@ void native_q8_0_f32(const void* weights, const float* x, void* scratch_q8_1,
 void native_iq4_nl_mmvq(const void* weights, const void* x_q8_1, float* y,
                        int n_in, int n_out, int ncols, void* stream) {
 #if defined(STRATA_HIP_GFX906)
-    if (kq906::enabled()) {
+    if (v4_repack_gfx906_enabled() || kq906::enabled()) {
         validate_shape(n_in, ncols, 32);
         if (n_out <= 0) throw std::invalid_argument("native MMVQ requires n_out > 0");
         validate_pointer(weights); validate_pointer(x_q8_1); validate_pointer(y); validate_stream(stream);
+        if (v4_repack_gfx906_mmvq(20, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
         if (kq906::launch<20>(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
     }
 #endif

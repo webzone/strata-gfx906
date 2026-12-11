@@ -56,6 +56,7 @@ public:
 
 private:
     void* weights_ = nullptr;
+    void* v4_head_ = nullptr; // opt-in STRATA_V4_REPACK_GFX906 shadow v4 copy of output.weight
     void* host_ = nullptr;   // the pinned host buffer weights_ aliases when the head did not fit in VRAM
     void* scratch_ = nullptr;
     strata::kernels::BitplaneHeadHandle* bitplane_ = nullptr;

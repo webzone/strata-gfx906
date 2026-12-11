@@ -1942,6 +1942,17 @@ bool MtpDrafter::draft(int T, const int32_t* tokens, int64_t p, int a, int32_t* 
     };
 
     int n = 0;
+    if (max_steps > 0) {
+        // Opt-in STRATA_MTP_GAP (e.g. 4.0): logit-margin early stop converted to min_p = 1 / (1 + exp(-gap)),
+        // avoiding host D2H logit copies inside HIP graphs.
+        static const float gap_min_p = [] {
+            const char* v = std::getenv("STRATA_MTP_GAP");
+            if (v == nullptr || v[0] == '\0') return 0.0f;
+            const float g = std::strtof(v, nullptr);
+            return g > 0.0f ? (1.0f / (1.0f + std::exp(-g))) : 0.0f;
+        }();
+        if (gap_min_p > min_p) min_p = gap_min_p;
+    }
     if (min_p <= 0.0f && !chain_rule_ && max_steps > 0) {
         if (cudaGraphLaunch(cp ? round_exec_c_[T] : round_exec_[T], cs_) != cudaSuccess) {
             err = std::string("mtp draft: ") + cudaGetErrorString(cudaGetLastError());
